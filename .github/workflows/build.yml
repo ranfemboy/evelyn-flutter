@@ -14,6 +14,13 @@ jobs:
         with: { channel: stable, cache: true }
       - run: flutter create --org id.my.ran --project-name evelyn --platforms=android .
       - run: python3 tool/patch_manifest.py
+      - name: Siapkan keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "KEYSTORE_BASE64 kosong, cek GitHub Secrets"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+      - run: python3 tool/patch_signing.py
       - run: |
           D=$(dirname "$(find android/app/src/main -name MainActivity.kt | head -1)")
           cp tool/android/*.kt "$D/"
@@ -30,7 +37,14 @@ jobs:
               }
           }
           EOK
-      - run: flutter build apk --release --split-per-abi
+      - name: Build APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: flutter build apk --release --split-per-abi
+      - name: Cek SHA-1 tanda tangan
+        run: keytool -printcert -jarfile build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep -E "SHA1|SHA256"
       - uses: actions/upload-artifact@v4
         with:
           name: evelyn-apk
