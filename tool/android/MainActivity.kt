@@ -8,8 +8,18 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
+    private var linkCh: MethodChannel? = null
+    private var pending: String? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        pending = intent?.data?.toString()
+        val lc = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "evelyn/link")
+        linkCh = lc
+        lc.setMethodCallHandler { call, result ->
+            if (call.method == "initial") { result.success(pending); pending = null }
+            else result.notImplemented()
+        }
         val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "evelyn/island")
         Island.channel = ch
         ch.setMethodCallHandler { call, result ->
@@ -32,5 +42,11 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val u = intent.data?.toString()
+        if (u != null) linkCh?.invokeMethod("link", u)
     }
 }

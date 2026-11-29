@@ -39,6 +39,7 @@ class S {
       'next_up': 'Berikutnya: {n}', 'queue_empty': 'Antrean kosong',
       'p_rename': 'Ganti nama tampilan', 'p_avatar': 'Ganti foto profil', 'p_banner': 'Ganti banner',
       'p_banner_hint': 'Ketuk untuk pasang banner',
+      'by_owner': 'oleh {n}', 'pl_missing': 'Playlist tidak ditemukan',
     },
     'en': {
       'nav_home': 'Home', 'nav_playlist': 'Playlist', 'nav_settings': 'Settings',
@@ -68,6 +69,7 @@ class S {
       'next_up': 'Up next: {n}', 'queue_empty': 'Queue is empty',
       'p_rename': 'Change display name', 'p_avatar': 'Change profile photo', 'p_banner': 'Change banner',
       'p_banner_hint': 'Tap to set a banner',
+      'by_owner': 'by {n}', 'pl_missing': 'Playlist not found',
     },
   };
 }

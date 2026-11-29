@@ -14,6 +14,7 @@ import 'island.dart';
 import 'settings.dart';
 import 'theme.dart';
 import 'l10n.dart';
+import 'deeplink.dart';
 
 const apiUrl = 'https://api.evelynn.biz.id';
 const webClientId = '566999742869-ua2ik829kklo293mfvu123t8h4j7kliv.apps.googleusercontent.com';
@@ -68,9 +69,11 @@ Future<void> main() async {
   Island.init();
   await ThemeCtl.load();
   await Lang.load();
+  DeepLink.init();
   runApp(AnimatedBuilder(animation: Listenable.merge([ThemeCtl.mode, Lang.code]),
     builder: (_, __) => MaterialApp(
       debugShowCheckedModeBanner: false,
+      navigatorKey: DeepLink.nav,
       locale: Lang.code.value == null ? null : Locale(Lang.code.value!),
       supportedLocales: Lang.supported, localizationsDelegates: Lang.delegates,
       theme: EvelynTheme.light, darkTheme: EvelynTheme.dark, themeMode: ThemeCtl.mode.value,
