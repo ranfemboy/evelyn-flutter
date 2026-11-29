@@ -3,6 +3,7 @@ import 'main.dart';
 import 'profile.dart';
 import 'island.dart';
 import 'theme.dart';
+import 'l10n.dart';
 
 class SettingsPage extends StatefulWidget {
   final VoidCallback onLogout;
@@ -31,7 +32,7 @@ class _ST extends State<SettingsPage> {
       SafeArea(child: Column(children: [
         Row(children: [
           IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(x).pop()),
-          const Text('Profil', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(x.t('profile'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         ]),
         Expanded(child: ProfilePage(onLogout: () {
           Navigator.of(x).popUntil((r) => r.isFirst);
@@ -44,7 +45,7 @@ class _ST extends State<SettingsPage> {
 
   Widget section(BuildContext c, String t) => Padding(
     padding: const EdgeInsets.only(top: 22, bottom: 10, left: 4),
-    child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
+    child: Text(t.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
       letterSpacing: 1.5, color: EvelynColors.of(c).sub)));
 
   Widget profileCard(BuildContext c) {
@@ -67,7 +68,7 @@ class _ST extends State<SettingsPage> {
           const SizedBox(width: 14),
           Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${u?['display_name'] ?? '...'}', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+              style: serif(22, w: FontWeight.w800, color: Colors.white)),
             Text('@${u?['username'] ?? ''}', style: const TextStyle(color: Colors.white70, fontSize: 13)),
           ])),
           const Icon(Icons.chevron_right_rounded, color: Colors.white70),
@@ -93,51 +94,63 @@ class _ST extends State<SettingsPage> {
           if (trailing != null) trailing,
         ])));
 
-  Widget themeRow(BuildContext c) {
+  Widget seg(BuildContext c, List<(String, bool, VoidCallback)> o) {
     final k = EvelynColors.of(c);
-    return ValueListenableBuilder<ThemeMode>(valueListenable: ThemeCtl.mode,
-      builder: (_, m, __) => Padding(padding: const EdgeInsets.all(10),
-        child: Row(children: [
-          for (final o in const [ThemeMode.dark, ThemeMode.light, ThemeMode.system])
-            Expanded(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => ThemeCtl.set(o),
-              child: AnimatedContainer(duration: const Duration(milliseconds: 200),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: m == o ? k.fg.withOpacity(0.16) : Colors.transparent,
-                  border: Border.all(color: m == o ? k.fg.withOpacity(0.22) : Colors.transparent, width: 0.6),
-                  borderRadius: BorderRadius.circular(16)),
-                child: Text(ThemeCtl.label(o), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
-                  color: m == o ? k.fg : k.sub))))),
-        ])));
+    return Padding(padding: const EdgeInsets.all(10), child: Row(children: [
+      for (final e in o) Expanded(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: e.$3,
+        child: AnimatedContainer(duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(vertical: 12), alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: e.$2 ? k.fg.withOpacity(0.16) : Colors.transparent,
+            border: Border.all(color: e.$2 ? k.fg.withOpacity(0.22) : Colors.transparent, width: 0.6),
+            borderRadius: BorderRadius.circular(16)),
+          child: Text(e.$1, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
+            color: e.$2 ? k.fg : k.sub))))),
+    ]));
   }
+
+  Widget themeRow(BuildContext c) => ValueListenableBuilder<ThemeMode>(valueListenable: ThemeCtl.mode,
+    builder: (_, m, __) => seg(c, [
+      (c.t('theme_dark'), m == ThemeMode.dark, () => ThemeCtl.set(ThemeMode.dark)),
+      (c.t('theme_light'), m == ThemeMode.light, () => ThemeCtl.set(ThemeMode.light)),
+      (c.t('follow_system'), m == ThemeMode.system, () => ThemeCtl.set(ThemeMode.system)),
+    ]));
+
+  Widget langRow(BuildContext c) => ValueListenableBuilder<String?>(valueListenable: Lang.code,
+    builder: (_, v, __) => seg(c, [
+      ('Indonesia', v == 'id', () => Lang.set('id')),
+      ('English', v == 'en', () => Lang.set('en')),
+      (c.t('follow_system'), v == null, () => Lang.set(null)),
+    ]));
 
   @override
   Widget build(BuildContext c) {
     final sub = EvelynColors.of(c).sub;
     return ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-      h1('Settings'),
+      h1(c.t('settings')),
       profileCard(c),
-      section(c, 'TAMPILAN'),
+      section(c, c.t('s_appearance')),
       group(c, [themeRow(c)]),
-      section(c, 'PEMUTAR'),
+      section(c, c.t('s_language')),
+      group(c, [langRow(c)]),
+      section(c, c.t('s_player')),
       group(c, [
-        row(c, Icons.graphic_eq_rounded, 'Pil melayang', onTap: toggleIsland,
+        row(c, Icons.graphic_eq_rounded, c.t('island'), onTap: toggleIsland,
           trailing: Switch(value: islandOn, onChanged: (_) => toggleIsland())),
       ]),
-      section(c, 'IZIN'),
+      section(c, c.t('s_permissions')),
       group(c, [
-        row(c, Icons.picture_in_picture_alt_rounded, 'Bar melayang', onTap: () => Island.ask(),
+        row(c, Icons.picture_in_picture_alt_rounded, c.t('overlay'), onTap: () => Island.ask(),
           trailing: Icon(Icons.chevron_right_rounded, color: sub)),
       ]),
-      section(c, 'TENTANG'),
+      section(c, c.t('s_about')),
       group(c, [
-        row(c, Icons.info_outline_rounded, 'Versi', trailing: Text('0.1.0', style: TextStyle(color: sub))),
+        row(c, Icons.info_outline_rounded, c.t('version'), trailing: Text('0.1.0', style: TextStyle(color: sub))),
       ]),
-      section(c, 'SESI'),
+      section(c, c.t('s_session')),
       group(c, [
-        row(c, Icons.logout_rounded, 'Keluar', onTap: widget.onLogout, color: Colors.redAccent),
+        row(c, Icons.logout_rounded, c.t('logout'), onTap: widget.onLogout, color: Colors.redAccent),
       ]),
       const SizedBox(height: 16),
     ]);

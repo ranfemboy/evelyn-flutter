@@ -5,6 +5,7 @@ import 'main.dart';
 import 'playlists.dart';
 import 'island.dart';
 import 'theme.dart';
+import 'l10n.dart';
 
 class ProfilePage extends StatefulWidget {
   final VoidCallback onLogout;
@@ -52,7 +53,7 @@ class _PF extends State<ProfilePage> {
           height: 170, width: double.infinity,
           decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(22),
             image: banner != null ? DecorationImage(image: NetworkImage(banner), fit: BoxFit.cover) : null),
-          child: banner == null ? const Center(child: Text('Ketuk untuk pasang banner', style: TextStyle(color: sub))) : null)),
+          child: banner == null ? Center(child: Text(c.t('p_banner_hint'), style: const TextStyle(color: sub))) : null)),
         Positioned(left: 18, bottom: -46, child: GestureDetector(onTap: () => pick('avatar'), child: Container(
           padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: EvelynColors.of(c).bg, shape: BoxShape.circle),
           child: CircleAvatar(radius: 44, backgroundColor: Colors.white12,
@@ -63,13 +64,9 @@ class _PF extends State<ProfilePage> {
       Text('${u?['display_name'] ?? '...'}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
       Text('@${u?['username'] ?? ''}  ·  ${u?['provider'] ?? ''}', style: const TextStyle(color: sub)),
       const SizedBox(height: 22),
-      tile(Icons.edit_rounded, 'Ganti nama tampilan', rename),
-      tile(Icons.account_circle_rounded, 'Ganti foto profil', () => pick('avatar')),
-      tile(Icons.image_rounded, 'Ganti banner', () => pick('banner')),
-      tile(Icons.picture_in_picture_alt_rounded, 'Bar melayang (izin tampil di atas aplikasi)', () => Island.ask()),
-      ValueListenableBuilder<ThemeMode>(valueListenable: ThemeCtl.mode,
-        builder: (_, m, __) => tile(Icons.contrast_rounded, 'Tema: ${ThemeCtl.label(m)} (ketuk untuk ganti)', ThemeCtl.cycle)),
-      tile(Icons.logout_rounded, 'Keluar', widget.onLogout),
+      tile(Icons.edit_rounded, c.t('p_rename'), rename),
+      tile(Icons.account_circle_rounded, c.t('p_avatar'), () => pick('avatar')),
+      tile(Icons.image_rounded, c.t('p_banner'), () => pick('banner')),
     ]);
   }
 }

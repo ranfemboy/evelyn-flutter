@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'main.dart';
 import 'import_page.dart';
+import 'theme.dart';
+import 'l10n.dart';
 
 void snack(BuildContext c, String t) => ScaffoldMessenger.of(c)
     .showSnackBar(SnackBar(content: Text(t), duration: const Duration(seconds: 1)));
@@ -16,50 +18,99 @@ Future<String?> askName(BuildContext c, String title, [String init = '']) {
     title: Text(title),
     content: TextField(controller: ctl, autofocus: true, maxLength: 60),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(d), child: const Text('Batal')),
+      TextButton(onPressed: () => Navigator.pop(d), child: Text(c.t('cancel'))),
       TextButton(
         onPressed: () => Navigator.pop(d, ctl.text.trim().isEmpty ? null : ctl.text.trim()),
-        child: const Text('Simpan')),
+        child: Text(c.t('save'))),
     ]));
 }
 
-Widget coverBox(String? url, double size) => ClipRRect(
-  borderRadius: BorderRadius.circular(10),
+Widget _phBox(double size) => Container(width: size, height: size, color: const Color(0x26808080),
+  child: Icon(Icons.library_music_rounded, color: sub, size: size > 60 ? 28 : 20));
+
+Widget coverBox(String? url, double size, {double radius = 10}) => ClipRRect(
+  borderRadius: BorderRadius.circular(radius),
   child: url != null
-    ? Image.network(url, width: size, height: size, fit: BoxFit.cover)
-    : Container(width: size, height: size, color: Colors.white10,
-        child: const Icon(Icons.library_music, color: sub)));
+    ? Image.network(url, width: size, height: size, fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _phBox(size))
+    : _phBox(size));
+
+Widget mosaic(List<String> t, double size, {double radius = 10}) {
+  if (t.isEmpty) return coverBox(null, size, radius: radius);
+  final h = size / 2;
+  Widget cell(String u) => Image.network(u, width: h, height: h, fit: BoxFit.cover,
+    errorBuilder: (_, __, ___) => _phBox(h));
+  final a = [for (var i = 0; i < 4; i++) t[i % t.length]];
+  return ClipRRect(borderRadius: BorderRadius.circular(radius), child: SizedBox(width: size, height: size,
+    child: Column(children: [
+      Row(children: [cell(a[0]), cell(a[1])]),
+      Row(children: [cell(a[2]), cell(a[3])]),
+    ])));
+}
+
+final Map<String, List<String>> _thumbCache = {};
+
+class PlaylistCover extends StatefulWidget {
+  final Map p; final double size;
+  const PlaylistCover(this.p, this.size, {super.key});
+  @override State<PlaylistCover> createState() => _PC();
+}
+class _PC extends State<PlaylistCover> {
+  List<String> th = [];
+  String get id => '${widget.p['id']}';
+  @override void initState() {
+    super.initState();
+    if (widget.p['cover'] != null) return;
+    final c = _thumbCache[id];
+    if (c != null) { th = c; return; }
+    load();
+  }
+  Future<void> load() async {
+    try {
+      final x = await getJ('/playlists/$id');
+      final l = <String>[for (final s in (x['songs'] ?? []) as List) if (s['thumbnail'] != null) '${s['thumbnail']}'];
+      _thumbCache[id] = l.take(4).toList();
+      if (mounted) setState(() => th = _thumbCache[id]!);
+    } catch (_) {}
+  }
+  @override
+  Widget build(BuildContext c) => widget.p['cover'] != null
+    ? coverBox(widget.p['cover'], widget.size, radius: 14)
+    : mosaic(th, widget.size, radius: 14);
+}
 
 Future<void> songSheet(BuildContext c, Map s) async {
   List pls = [];
   try { final x = await getJ('/playlists'); if (x is List) pls = x; } catch (_) {}
   if (!c.mounted) return;
-  showModalBottomSheet(context: c, backgroundColor: const Color(0xEE111111),
+  final k = EvelynColors.of(c);
+  showModalBottomSheet(context: c, backgroundColor: k.bg.withOpacity(0.96),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (d) => SafeArea(child: ListView(shrinkWrap: true, children: [
-      ListTile(leading: const Icon(Icons.queue_music, color: accent),
-        title: const Text('Putar berikutnya'),
-        onTap: () { addNext(s); Navigator.pop(d); snack(c, 'Masuk antrean'); }),
-      ListTile(leading: const Icon(Icons.add, color: accent),
-        title: const Text('Playlist baru'),
+      ListTile(leading: Icon(Icons.queue_music, color: k.fg),
+        title: Text(c.t('play_next')),
+        onTap: () { addNext(s); Navigator.pop(d); snack(c, c.t('queued')); }),
+      ListTile(leading: Icon(Icons.add, color: k.fg),
+        title: Text(c.t('new_playlist')),
         onTap: () async {
           Navigator.pop(d);
-          final n = await askName(c, 'Playlist baru');
+          final n = await askName(c, c.t('new_playlist'));
           if (n == null) return;
           try {
             final r = await http.post(Uri.parse('$apiUrl/playlists'), headers: hdr,
               body: '{"name":${jsonStr(n)}}');
             final id = RegExp(r'"id":"([^"]+)"').firstMatch(r.body)?.group(1);
             if (id != null) await postJ('/playlists/$id/songs', s);
-            if (c.mounted) snack(c, 'Ditambahkan ke $n');
+            if (c.mounted) snack(c, c.t('added_to').replaceAll('{n}', n));
           } catch (_) {}
         }),
-      const Divider(height: 1),
+      Divider(height: 1, color: k.glassBorder),
       for (final p in pls) ListTile(
         leading: coverBox(p['cover'], 40), title: Text('${p['name']}'),
         onTap: () async {
           Navigator.pop(d);
           await postJ('/playlists/${p['id']}/songs', s);
-          if (c.mounted) snack(c, 'Ditambahkan ke ${p['name']}');
+          if (c.mounted) snack(c, c.t('added_to').replaceAll('{n}', '${p['name']}'));
         }),
     ])));
 }
@@ -69,6 +120,7 @@ class SongTile extends StatelessWidget {
   const SongTile(this.s, {super.key, this.onRemove});
   @override
   Widget build(BuildContext c) {
+    final k = EvelynColors.of(c);
     final tile = ListTile(
       contentPadding: EdgeInsets.zero,
       onTap: () => playSong(s),
@@ -77,21 +129,21 @@ class SongTile extends StatelessWidget {
       title: Text('${s['title']}', maxLines: 1, overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: sub)),
+        style: TextStyle(color: k.sub)),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(fmt(s['duration']), style: const TextStyle(color: sub, fontSize: 12)),
+        Text(fmt(s['duration']), style: TextStyle(color: k.sub, fontSize: 12)),
         IconButton(
-          icon: Icon(onRemove != null ? Icons.close : Icons.more_vert, color: accent),
+          icon: Icon(onRemove != null ? Icons.close : Icons.more_vert, color: k.fg),
           onPressed: onRemove ?? () => songSheet(c, s)),
       ]));
     if (onRemove != null) return tile;
     return Dismissible(
       key: ValueKey('sw-${s['id']}'),
       direction: DismissDirection.startToEnd,
-      background: Container(color: accent.withOpacity(0.2),
+      background: Container(color: k.fg.withOpacity(0.2),
         alignment: Alignment.centerLeft, padding: const EdgeInsets.only(left: 20),
-        child: const Icon(Icons.queue_music, color: accent)),
-      confirmDismiss: (_) async { addNext(s); snack(c, 'Masuk antrean'); return false; },
+        child: Icon(Icons.queue_music, color: k.fg)),
+      confirmDismiss: (_) async { addNext(s); snack(c, c.t('queued')); return false; },
       child: tile);
   }
 }
@@ -104,38 +156,62 @@ class _PP extends State<PlaylistsPage> {
   List items = [];
   @override void initState() { super.initState(); load(); }
   Future<void> load() async {
-    try { final x = await getJ('/playlists'); if (x is List && mounted) setState(() => items = x); } catch (_) {}
+    try {
+      final x = await getJ('/playlists');
+      if (x is List && mounted) { _thumbCache.clear(); setState(() => items = x); }
+    } catch (_) {}
   }
   Future<void> create() async {
-    final n = await askName(context, 'Playlist baru');
+    final n = await askName(context, context.t('new_playlist'));
     if (n == null) return;
     await postJ('/playlists', {'name': n});
     load();
   }
+  Widget circleBtn(IconData i, VoidCallback f) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: f,
+    child: Padding(padding: const EdgeInsets.only(left: 10),
+      child: Glass(radius: 22, pad: const EdgeInsets.all(11), child: Icon(i, size: 20))));
   @override
-  Widget build(BuildContext c) => ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-    Padding(padding: const EdgeInsets.only(top: 12, bottom: 8), child: Row(children: [
-      const Expanded(child: Text('Playlist', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800))),
-      IconButton(icon: const Icon(Icons.link_rounded, color: accent), onPressed: () async { await Navigator.push(c, MaterialPageRoute(builder: (_) => const ImportPage())); load(); }),
-      IconButton(icon: const Icon(Icons.add, color: accent), onPressed: create),
-    ])),
-    if (items.isEmpty) const Text('Belum ada playlist.', style: TextStyle(color: sub)),
-    GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.82,
-      children: [for (final p in items) GestureDetector(
-        onTap: () async {
-          await Navigator.push(c, MaterialPageRoute(builder: (_) => PlaylistDetail(Map.from(p))));
-          load();
-        },
-        child: Glass(radius: 20, pad: const EdgeInsets.all(10), child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: LayoutBuilder(builder: (_, cs) => coverBox(p['cover'], cs.maxWidth))),
-            const SizedBox(height: 8),
-            Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w800)),
-            Text('${p['count']} lagu', style: const TextStyle(color: sub, fontSize: 12)),
-          ])))]),
-  ]);
+  Widget build(BuildContext c) {
+    final k = EvelynColors.of(c);
+    return ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+      Padding(padding: const EdgeInsets.only(top: 18, bottom: 18), child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(c.t('playlists'), style: serif(38, w: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(c.t('pl_count').replaceAll('{n}', '${items.length}'),
+              style: TextStyle(color: k.sub, fontSize: 13)),
+          ])),
+          circleBtn(Icons.link_rounded, () async {
+            await Navigator.push(c, MaterialPageRoute(builder: (_) => const ImportPage()));
+            load();
+          }),
+          circleBtn(Icons.add_rounded, create),
+        ])),
+      if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Text(c.t('no_playlists'), textAlign: TextAlign.center, style: TextStyle(color: k.sub, height: 1.5))),
+      GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.74,
+        children: [for (final p in items) GestureDetector(
+          key: ValueKey('${p['id']}-${p['count']}-${p['cover']}'),
+          onTap: () async {
+            await Navigator.push(c, MaterialPageRoute(builder: (_) => PlaylistDetail(Map.from(p))));
+            load();
+          },
+          child: Glass(radius: 22, pad: const EdgeInsets.all(10), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              AspectRatio(aspectRatio: 1,
+                child: LayoutBuilder(builder: (_, cs) => PlaylistCover(Map.from(p), cs.maxWidth))),
+              const SizedBox(height: 10),
+              Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(c.t('songs_n').replaceAll('{n}', '${p['count']}'),
+                style: TextStyle(color: k.sub, fontSize: 12)),
+            ])))]),
+      const SizedBox(height: 16),
+    ]);
+  }
 }
 
 class PlaylistDetail extends StatefulWidget {
@@ -162,12 +238,12 @@ class _PD extends State<PlaylistDetail> {
     try {
       final r = await http.put(Uri.parse('$apiUrl/playlists/$id/cover'),
         headers: {'Authorization': 'Bearer $token', 'Content-Type': mime}, body: bytes);
-      if (r.statusCode == 200) { await load(); if (mounted) snack(context, 'Cover diganti'); }
-      else if (mounted) snack(context, 'Gagal mengunggah');
-    } catch (_) { if (mounted) snack(context, 'Gagal mengunggah'); }
+      if (r.statusCode == 200) { await load(); if (mounted) snack(context, context.t('cover_changed')); }
+      else if (mounted) snack(context, context.t('upload_fail'));
+    } catch (_) { if (mounted) snack(context, context.t('upload_fail')); }
   }
   Future<void> rename() async {
-    final n = await askName(context, 'Ganti nama', name);
+    final n = await askName(context, context.t('rename'), name);
     if (n == null) return;
     await http.patch(Uri.parse('$apiUrl/playlists/$id'), headers: hdr, body: '{"name":${jsonStr(n)}}');
     load();
@@ -176,41 +252,64 @@ class _PD extends State<PlaylistDetail> {
     await http.delete(Uri.parse('$apiUrl/playlists/$id'), headers: hdr);
     if (mounted) Navigator.pop(context);
   }
+  void shareIt() => Share.share(context.t('share_text')
+    .replaceAll('{n}', name).replaceAll('{u}', 'https://evelynn.biz.id/$code'));
+
   @override
-  Widget build(BuildContext c) => Scaffold(
-    appBar: AppBar(backgroundColor: bg, title: Text(name), actions: [
-      IconButton(icon: const Icon(Icons.ios_share), onPressed: () => Share.share('Dengarkan playlist "$name" di EVELYN\nhttps://evelynn.biz.id/$code')),
-      PopupMenuButton<String>(
-        onSelected: (v) => v == 'rename' ? rename() : remove(),
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 'rename', child: Text('Ganti nama')),
-          PopupMenuItem(value: 'del', child: Text('Hapus playlist')),
-        ]),
-    ]),
-    bottomNavigationBar: const SafeArea(child: MiniPlayer()),
-    body: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-      const SizedBox(height: 8),
-      Center(child: GestureDetector(onTap: pickCover, child: Stack(alignment: Alignment.bottomRight, children: [
-        coverBox(cover, 180),
-        Container(margin: const EdgeInsets.all(8), padding: const EdgeInsets.all(6),
-          decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-          child: const Icon(Icons.photo_camera, size: 18, color: accent)),
-      ]))),
-      const SizedBox(height: 12),
-      FilledButton.icon(
-        style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: bg),
-        onPressed: songs.isEmpty ? null : () {
-          final l = songs.map((e) => Map.from(e)).toList();
-          queue.value = l.skip(1).toList();
-          playSong(l.first);
-        },
-        icon: const Icon(Icons.play_arrow), label: const Text('Putar semua')),
-      const SizedBox(height: 8),
-      if (songs.isEmpty) const Padding(padding: EdgeInsets.all(16),
-        child: Text('Kosong. Tekan lama atau ⋮ pada lagu untuk menambah.', style: TextStyle(color: sub))),
-      for (final s in songs) SongTile(Map.from(s), onRemove: () async {
-        await http.delete(Uri.parse('$apiUrl/playlists/$id/songs/${s['id']}'), headers: hdr);
-        load();
-      }),
+  Widget build(BuildContext c) {
+    final k = EvelynColors.of(c);
+    final thumbs = [for (final s in songs) if (s['thumbnail'] != null) '${s['thumbnail']}'].take(4).toList();
+    final side = MediaQuery.of(c).size.width * 0.58;
+    return Scaffold(body: Stack(children: [
+      const Positioned.fill(child: Backdrop()),
+      SafeArea(child: Column(children: [
+        Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+          Row(children: [
+            IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.pop(c)),
+            const Spacer(),
+            IconButton(icon: const Icon(Icons.ios_share_rounded), onPressed: shareIt),
+            PopupMenuButton<String>(
+              onSelected: (v) => v == 'rename' ? rename() : remove(),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'rename', child: Text(c.t('rename'))),
+                PopupMenuItem(value: 'del', child: Text(c.t('delete_pl'))),
+              ]),
+          ]),
+          const SizedBox(height: 4),
+          Center(child: GestureDetector(onTap: pickCover, child: Stack(alignment: Alignment.bottomRight, children: [
+            Container(
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(18),
+                boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 30, offset: Offset(0, 14))]),
+              child: cover == null ? mosaic(thumbs, side, radius: 18) : coverBox(cover, side, radius: 18)),
+            Container(margin: const EdgeInsets.all(8), padding: const EdgeInsets.all(6),
+              decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+              child: const Icon(Icons.photo_camera_rounded, size: 18, color: Colors.white)),
+          ]))),
+          const SizedBox(height: 24),
+          Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: serif(32, w: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(c.t('songs_n').replaceAll('{n}', '${songs.length}'), style: TextStyle(color: k.sub, fontSize: 13)),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: k.fg, foregroundColor: k.bg,
+              padding: const EdgeInsets.symmetric(vertical: 14), shape: const StadiumBorder()),
+            onPressed: songs.isEmpty ? null : () {
+              final l = songs.map((e) => Map.from(e)).toList();
+              queue.value = l.skip(1).toList();
+              playSong(l.first);
+            },
+            icon: const Icon(Icons.play_arrow_rounded), label: Text(c.t('play_all'))),
+          const SizedBox(height: 10),
+          if (songs.isEmpty) Padding(padding: const EdgeInsets.all(16),
+            child: Text(c.t('empty_pl'), style: TextStyle(color: k.sub))),
+          for (final s in songs) SongTile(Map.from(s), onRemove: () async {
+            await http.delete(Uri.parse('$apiUrl/playlists/$id/songs/${s['id']}'), headers: hdr);
+            load();
+          }),
+          const SizedBox(height: 12),
+        ])),
+        const MiniPlayer(),
+      ])),
     ]));
+  }
 }

@@ -73,3 +73,6 @@ class ThemeCtl {
   static String label(ThemeMode m) =>
     m == ThemeMode.dark ? 'Malam' : m == ThemeMode.light ? 'Putih' : 'Ikuti sistem';
 }
+
+TextStyle serif(double size, {FontWeight w = FontWeight.w700, double? ls, Color? color}) =>
+  TextStyle(fontFamily: 'serif', fontSize: size, fontWeight: w, letterSpacing: ls, color: color, height: 1.15);

@@ -13,6 +13,7 @@ import 'profile.dart';
 import 'island.dart';
 import 'settings.dart';
 import 'theme.dart';
+import 'l10n.dart';
 
 const apiUrl = 'https://api.evelynn.biz.id';
 const webClientId = '566999742869-ua2ik829kklo293mfvu123t8h4j7kliv.apps.googleusercontent.com';
@@ -66,10 +67,13 @@ Future<void> main() async {
   player.processingStateStream.listen((s) { if (s == ProcessingState.completed) nextSong(); });
   Island.init();
   await ThemeCtl.load();
-  runApp(ValueListenableBuilder<ThemeMode>(valueListenable: ThemeCtl.mode,
-    builder: (_, m, __) => MaterialApp(
+  await Lang.load();
+  runApp(AnimatedBuilder(animation: Listenable.merge([ThemeCtl.mode, Lang.code]),
+    builder: (_, __) => MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: EvelynTheme.light, darkTheme: EvelynTheme.dark, themeMode: m,
+      locale: Lang.code.value == null ? null : Locale(Lang.code.value!),
+      supportedLocales: Lang.supported, localizationsDelegates: Lang.delegates,
+      theme: EvelynTheme.light, darkTheme: EvelynTheme.dark, themeMode: ThemeCtl.mode.value,
       home: const Gate())));
 }
 
@@ -170,7 +174,7 @@ class _G extends State<Gate> {
     child: Glass(radius: 18, pad: const EdgeInsets.symmetric(vertical: 17, horizontal: 18),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         busy == p
-          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+          ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: EvelynColors.of(context).fg))
           : icon,
         const SizedBox(width: 14),
         Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
@@ -185,17 +189,17 @@ class _G extends State<Gate> {
         const Spacer(flex: 3),
         const Glass(radius: 32, pad: EdgeInsets.all(24), child: Icon(Icons.graphic_eq_rounded, size: 46)),
         const SizedBox(height: 24),
-        const Text('EVELYN', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: 5)),
+        Text('EVELYN', style: serif(40, w: FontWeight.w800, ls: 6)),
         const SizedBox(height: 10),
-        const Text('Musik tanpa batas.\nDalam satu tempat.', textAlign: TextAlign.center,
-          style: TextStyle(color: sub, fontSize: 15, height: 1.5)),
+        Text(c.t('login_tag'), textAlign: TextAlign.center,
+          style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 15, height: 1.5)),
         const Spacer(flex: 4),
-        provBtn('google', const GoogleMark(), 'Lanjutkan dengan Google'),
+        provBtn('google', const GoogleMark(), c.t('login_google')),
         const SizedBox(height: 12),
-        provBtn('github', const GithubMark(), 'Lanjutkan dengan GitHub'),
+        provBtn('github', const GithubMark(), c.t('login_github')),
         const SizedBox(height: 18),
-        const Text('Dengan masuk, kamu menyetujui ketentuan penggunaan EVELYN.',
-          textAlign: TextAlign.center, style: TextStyle(color: sub, fontSize: 11)),
+        Text(c.t('login_terms'),
+          textAlign: TextAlign.center, style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 11)),
       ]))),
     ]));
   }
@@ -255,14 +259,14 @@ class GlassNav extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center, children: [
                 Icon(items[i].$1, size: 23, color: i == index ? EvelynColors.of(c).fg : EvelynColors.of(c).sub),
                 const SizedBox(height: 2),
-                Text(items[i].$2, style: TextStyle(fontSize: 10, color: i == index ? EvelynColors.of(c).fg : EvelynColors.of(c).sub)),
+                Text(c.t('nav_${items[i].$2.toLowerCase()}'), style: TextStyle(fontSize: 10, color: i == index ? EvelynColors.of(c).fg : EvelynColors.of(c).sub)),
               ]))]),
           ]));
       }))));
 }
 
 Widget h1(String t) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 12),
-  child: Text(t, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)));
+  child: Text(t, style: serif(32, w: FontWeight.w800)));
 
 void openPage(BuildContext c, String title, Widget page) {
   Navigator.of(c).push(MaterialPageRoute(builder: (x) => Scaffold(body: Stack(children: [
@@ -301,7 +305,7 @@ class _H extends State<HomePage> {
     getJ('/history/play').then((x) { if (x is List && mounted) setState(() => hist = x); }).catchError((_) {});
   }
   Widget head(String t) => Padding(padding: const EdgeInsets.only(top: 22, bottom: 10),
-    child: Text(t, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)));
+    child: Text(t, style: serif(21, w: FontWeight.w700)));
   Widget carousel(String t, List songs) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     head(t),
     SizedBox(height: 214, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: songs.length,
@@ -322,11 +326,14 @@ class _H extends State<HomePage> {
   @override
   Widget build(BuildContext c) => ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
     Padding(padding: const EdgeInsets.only(top: 14), child: Row(children: [
-      const Expanded(child: Text('EVELYN', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 3))),
-      IconButton(icon: const Icon(Icons.search_rounded), onPressed: () => openPage(c, 'Cari', const SearchPage())),
-      IconButton(icon: const Icon(Icons.queue_music_rounded), onPressed: () => openPage(c, 'Antrean', const QueuePage())),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(greet(c), style: TextStyle(fontSize: 13, color: EvelynColors.of(c).sub)),
+        Text('EVELYN', style: serif(32, w: FontWeight.w800, ls: 4)),
+      ])),
+      IconButton(icon: const Icon(Icons.search_rounded), onPressed: () => openPage(c, c.t('search'), const SearchPage())),
+      IconButton(icon: const Icon(Icons.queue_music_rounded), onPressed: () => openPage(c, c.t('queue'), const QueuePage())),
     ])),
-    if (hist.isNotEmpty) ...[head('Terakhir diputar'), recent(hist.take(6).toList())],
+    if (hist.isNotEmpty) ...[head(c.t('recent')), recent(hist.take(6).toList())],
     if (data.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
     for (final d in data) carousel(d['title'], d['songs']),
     const SizedBox(height: 12),
@@ -351,9 +358,9 @@ class _SP extends State<SearchPage> {
   }
   @override
   Widget build(BuildContext c) => ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-    h1('Cari'),
+    h1(c.t('search')),
     Glass(radius: 16, pad: const EdgeInsets.symmetric(horizontal: 14), child: TextField(controller: ctl,
-      decoration: const InputDecoration(border: InputBorder.none, icon: Icon(Icons.search, color: sub), hintText: 'Lagu, artis...'),
+      decoration: InputDecoration(border: InputBorder.none, icon: const Icon(Icons.search, color: sub), hintText: c.t('search_hint')),
       textInputAction: TextInputAction.search, onSubmitted: go)),
     if (busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
     if (songs.isEmpty && !busy && hist.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 16),
@@ -369,8 +376,8 @@ class QueuePage extends StatelessWidget {
   @override
   Widget build(BuildContext c) => ValueListenableBuilder<List<Map>>(valueListenable: queue,
     builder: (_, q, __) => ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-      h1('Antrean'),
-      if (q.isEmpty) const Text('Kosong. Geser lagu ke kanan untuk menambah.', style: TextStyle(color: sub)),
+      h1(c.t('queue')),
+      if (q.isEmpty) Text(c.t('queue_empty_hint'), style: const TextStyle(color: sub)),
       for (var i = 0; i < q.length; i++) SongTile(q[i], onRemove: () { final n = [...q]..removeAt(i); queue.value = n; }),
     ]));
 }
