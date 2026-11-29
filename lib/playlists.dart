@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'main.dart';
+import 'import_page.dart';
 
 void snack(BuildContext c, String t) => ScaffoldMessenger.of(c)
     .showSnackBar(SnackBar(content: Text(t), duration: const Duration(seconds: 1)));
@@ -115,18 +116,25 @@ class _PP extends State<PlaylistsPage> {
   Widget build(BuildContext c) => ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
     Padding(padding: const EdgeInsets.only(top: 12, bottom: 8), child: Row(children: [
       const Expanded(child: Text('Playlist', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800))),
+      IconButton(icon: const Icon(Icons.link_rounded, color: accent), onPressed: () async { await Navigator.push(c, MaterialPageRoute(builder: (_) => const ImportPage())); load(); }),
       IconButton(icon: const Icon(Icons.add, color: accent), onPressed: create),
     ])),
     if (items.isEmpty) const Text('Belum ada playlist.', style: TextStyle(color: sub)),
-    for (final p in items) ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: coverBox(p['cover'], 56),
-      title: Text('${p['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text('${p['count']} lagu', style: const TextStyle(color: sub)),
-      onTap: () async {
-        await Navigator.push(c, MaterialPageRoute(builder: (_) => PlaylistDetail(Map.from(p))));
-        load();
-      }),
+    GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.82,
+      children: [for (final p in items) GestureDetector(
+        onTap: () async {
+          await Navigator.push(c, MaterialPageRoute(builder: (_) => PlaylistDetail(Map.from(p))));
+          load();
+        },
+        child: Glass(radius: 20, pad: const EdgeInsets.all(10), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: LayoutBuilder(builder: (_, cs) => coverBox(p['cover'], cs.maxWidth))),
+            const SizedBox(height: 8),
+            Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text('${p['count']} lagu', style: const TextStyle(color: sub, fontSize: 12)),
+          ])))]),
   ]);
 }
 

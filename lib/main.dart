@@ -336,7 +336,7 @@ class MiniPlayer extends StatelessWidget {
       child: Glass(blur: 30, radius: 22, pad: const EdgeInsets.all(8), child: Row(children: [
         coverBox(s['thumbnail'], 44),
         const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${s['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
           Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: sub, fontSize: 12)),
         ])),
