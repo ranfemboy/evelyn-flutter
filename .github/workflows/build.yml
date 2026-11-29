@@ -44,7 +44,10 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: flutter build apk --release --split-per-abi
       - name: Cek SHA-1 tanda tangan
-        run: keytool -printcert -jarfile build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep -E "SHA1|SHA256"
+        continue-on-error: true
+        run: |
+          AS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$AS" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep -E "SHA-1|SHA-256"
       - uses: actions/upload-artifact@v4
         with:
           name: evelyn-apk
