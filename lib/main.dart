@@ -133,8 +133,15 @@ class _G extends State<Gate> {
   @override void initState() { super.initState(); check(); }
   Future<void> check() async {
     if (token.isEmpty) return setState(() => ok = false);
-    try { final m = await getJ('/me'); setState(() => ok = m['id'] != null); }
-    catch (_) { setState(() => ok = false); }
+    try {
+      final m = await getJ('/me');
+      if (m is Map && m['id'] != null) { setState(() => ok = true); }
+      else { setState(() => ok = false); }
+    } catch (e) {
+      // logout hanya kalau server bilang token tidak valid (401).
+      // Offline / timeout / server mati: tetap login.
+      setState(() => ok = e.toString() == '401' ? false : true);
+    }
   }
   Future<void> login(String p) async {
     if (p == 'google') return loginGoogle();
