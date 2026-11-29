@@ -10,6 +10,8 @@ import 'playlists.dart';
 import 'player_page.dart';
 import 'profile.dart';
 import 'island.dart';
+import 'settings.dart';
+import 'theme.dart';
 
 const apiUrl = 'https://api.evelynn.biz.id';
 const bg = Color(0xFF000000), accent = Colors.white, sub = Color(0xFF9A9A9A);
@@ -61,11 +63,12 @@ Future<void> main() async {
   token = await store.read(key: 'tok') ?? '';
   player.processingStateStream.listen((s) { if (s == ProcessingState.completed) nextSong(); });
   Island.init();
-  runApp(MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData.dark(useMaterial3: true).copyWith(scaffoldBackgroundColor: bg,
-        colorScheme: const ColorScheme.dark(primary: Colors.white)),
-    home: const Gate()));
+  await ThemeCtl.load();
+  runApp(ValueListenableBuilder<ThemeMode>(valueListenable: ThemeCtl.mode,
+    builder: (_, m, __) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: EvelynTheme.light, darkTheme: EvelynTheme.dark, themeMode: m,
+      home: const Gate())));
 }
 
 String fmt(dynamic d) {
@@ -79,11 +82,11 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext c) => ClipRRect(
     borderRadius: BorderRadius.circular(radius),
-    child: BackdropFilter(filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+    child: BackdropFilter(filter: ImageFilter.blur(sigmaX: blur * EvelynTheme.blurScale, sigmaY: blur * EvelynTheme.blurScale),
       child: Container(padding: pad, decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [Colors.white.withOpacity(0.14), Colors.white.withOpacity(0.04)]),
-        border: Border.all(color: Colors.white.withOpacity(0.18), width: 0.6),
+          colors: [EvelynColors.of(c).glassA, EvelynColors.of(c).glassB]),
+        border: Border.all(color: EvelynColors.of(c).glassBorder, width: 0.6),
         borderRadius: BorderRadius.circular(radius)), child: child)));
 }
 
@@ -93,7 +96,7 @@ class Backdrop extends StatelessWidget {
   Widget build(BuildContext c) => ValueListenableBuilder<Map?>(valueListenable: now, builder: (_, s, __) {
     final url = s?['thumbnail'];
     return Stack(fit: StackFit.expand, children: [
-      Container(color: bg),
+      Container(color: EvelynColors.of(c).bg),
       AnimatedSwitcher(duration: const Duration(milliseconds: 700),
         child: url != null
           ? Opacity(key: ValueKey(url), opacity: 0.5, child: ImageFiltered(
@@ -108,9 +111,9 @@ class Backdrop extends StatelessWidget {
           : Container(key: const ValueKey('none'), decoration: BoxDecoration(gradient: RadialGradient(
               center: const Alignment(-0.6, -0.8), radius: 1.1,
               colors: [Colors.white.withOpacity(0.16), Colors.transparent])))),
-      Container(decoration: const BoxDecoration(gradient: LinearGradient(
+      Container(decoration: BoxDecoration(gradient: LinearGradient(
         begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Color(0x66000000), Color(0xEE000000)]))),
+        colors: [EvelynColors.of(c).bg.withOpacity(0.4), EvelynColors.of(c).bg.withOpacity(0.93)]))),
     ]);
   });
 }
@@ -189,8 +192,7 @@ class _S extends State<Shell> {
     const Positioned.fill(child: Backdrop()),
     SafeArea(child: Column(children: [
       Expanded(child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), children: [
-        const Keep(HomePage()), const Keep(SearchPage()), const Keep(QueuePage()),
-        const Keep(PlaylistsPage()), Keep(ProfilePage(onLogout: widget.onLogout)),
+        const Keep(HomePage()), const Keep(PlaylistsPage()), Keep(SettingsPage(onLogout: widget.onLogout)),
       ])),
       const MiniPlayer(),
       GlassNav(index: tab, onChange: go),
@@ -202,8 +204,7 @@ class GlassNav extends StatelessWidget {
   final int index; final ValueChanged<int> onChange;
   const GlassNav({super.key, required this.index, required this.onChange});
   static const items = [
-    (Icons.home_rounded, 'Home'), (Icons.search_rounded, 'Cari'), (Icons.queue_music_rounded, 'Antrean'),
-    (Icons.library_music_rounded, 'Playlist'), (Icons.person_rounded, 'Profil'),
+    (Icons.home_rounded, 'Home'), (Icons.library_music_rounded, 'Playlist'), (Icons.settings_rounded, 'Settings'),
   ];
   @override
   Widget build(BuildContext c) => Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
@@ -219,14 +220,14 @@ class GlassNav extends StatelessWidget {
             AnimatedPositioned(duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic,
               left: index * w, top: 0, bottom: 0, width: w,
               child: Container(decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.18),
-                border: Border.all(color: Colors.white.withOpacity(0.25), width: 0.6),
+                color: EvelynColors.of(c).fg.withOpacity(0.16),
+                border: Border.all(color: EvelynColors.of(c).fg.withOpacity(0.22), width: 0.6),
                 borderRadius: BorderRadius.circular(24)))),
             Row(children: [for (var i = 0; i < items.length; i++) Expanded(child: Column(
               mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(items[i].$1, size: 23, color: i == index ? Colors.white : sub),
+                Icon(items[i].$1, size: 23, color: i == index ? EvelynColors.of(c).fg : EvelynColors.of(c).sub),
                 const SizedBox(height: 2),
-                Text(items[i].$2, style: TextStyle(fontSize: 10, color: i == index ? Colors.white : sub)),
+                Text(items[i].$2, style: TextStyle(fontSize: 10, color: i == index ? EvelynColors.of(c).fg : EvelynColors.of(c).sub)),
               ]))]),
           ]));
       }))));
@@ -234,6 +235,20 @@ class GlassNav extends StatelessWidget {
 
 Widget h1(String t) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 12),
   child: Text(t, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)));
+
+void openPage(BuildContext c, String title, Widget page) {
+  Navigator.of(c).push(MaterialPageRoute(builder: (x) => Scaffold(body: Stack(children: [
+    const Positioned.fill(child: Backdrop()),
+    SafeArea(child: Column(children: [
+      Row(children: [
+        IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(x).pop()),
+        Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      ]),
+      Expanded(child: page),
+      const MiniPlayer(),
+    ])),
+  ]))));
+}
 
 class SongCard extends StatelessWidget {
   final Map s; const SongCard(this.s, {super.key});
@@ -278,7 +293,11 @@ class _H extends State<HomePage> {
   }
   @override
   Widget build(BuildContext c) => ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-    const Padding(padding: EdgeInsets.only(top: 14), child: Text('EVELYN', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 3))),
+    Padding(padding: const EdgeInsets.only(top: 14), child: Row(children: [
+      const Expanded(child: Text('EVELYN', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 3))),
+      IconButton(icon: const Icon(Icons.search_rounded), onPressed: () => openPage(c, 'Cari', const SearchPage())),
+      IconButton(icon: const Icon(Icons.queue_music_rounded), onPressed: () => openPage(c, 'Antrean', const QueuePage())),
+    ])),
     if (hist.isNotEmpty) ...[head('Terakhir diputar'), recent(hist.take(6).toList())],
     if (data.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
     for (final d in data) carousel(d['title'], d['songs']),

@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'main.dart';
 import 'playlists.dart';
 import 'island.dart';
+import 'theme.dart';
 
 class ProfilePage extends StatefulWidget {
   final VoidCallback onLogout;
@@ -53,7 +54,7 @@ class _PF extends State<ProfilePage> {
             image: banner != null ? DecorationImage(image: NetworkImage(banner), fit: BoxFit.cover) : null),
           child: banner == null ? const Center(child: Text('Ketuk untuk pasang banner', style: TextStyle(color: sub))) : null)),
         Positioned(left: 18, bottom: -46, child: GestureDetector(onTap: () => pick('avatar'), child: Container(
-          padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: bg, shape: BoxShape.circle),
+          padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: EvelynColors.of(c).bg, shape: BoxShape.circle),
           child: CircleAvatar(radius: 44, backgroundColor: Colors.white12,
             backgroundImage: avatar != null ? NetworkImage(avatar) : null,
             child: avatar == null ? const Icon(Icons.person, size: 40) : null)))),
@@ -66,6 +67,8 @@ class _PF extends State<ProfilePage> {
       tile(Icons.account_circle_rounded, 'Ganti foto profil', () => pick('avatar')),
       tile(Icons.image_rounded, 'Ganti banner', () => pick('banner')),
       tile(Icons.picture_in_picture_alt_rounded, 'Bar melayang (izin tampil di atas aplikasi)', () => Island.ask()),
+      ValueListenableBuilder<ThemeMode>(valueListenable: ThemeCtl.mode,
+        builder: (_, m, __) => tile(Icons.contrast_rounded, 'Tema: ${ThemeCtl.label(m)} (ketuk untuk ganti)', ThemeCtl.cycle)),
       tile(Icons.logout_rounded, 'Keluar', widget.onLogout),
     ]);
   }
