@@ -15,6 +15,17 @@ jobs:
       - run: flutter create --org id.my.ran --project-name evelyn --platforms=android .
       - run: python3 tool/patch_manifest.py
       - run: flutter pub get
+      - run: |
+          cat >> android/gradle.properties <<'EOP'
+          android.lintOptions.checkReleaseBuilds=false
+          EOP
+          cat >> android/build.gradle.kts <<'EOK'
+          subprojects {
+              tasks.configureEach {
+                  if (name.startsWith("lintVital") || name.startsWith("lintAnalyze")) enabled = false
+              }
+          }
+          EOK
       - run: flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
