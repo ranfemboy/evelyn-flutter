@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -133,13 +132,13 @@ class _G extends State<Gate> {
     } catch (_) {}
     if (mounted) setState(() => busy = null);
   }
-  Widget provBtn(String p, IconData icon, String label) => SizedBox(width: double.infinity, child: GestureDetector(
+  Widget provBtn(String p, Widget icon, String label) => SizedBox(width: double.infinity, child: GestureDetector(
     onTap: busy == null ? () => login(p) : null,
     child: Glass(radius: 18, pad: const EdgeInsets.symmetric(vertical: 17, horizontal: 18),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         busy == p
           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-          : FaIcon(icon, size: 20),
+          : icon,
         const SizedBox(width: 14),
         Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       ]))));
@@ -158,9 +157,9 @@ class _G extends State<Gate> {
         const Text('Musik tanpa batas.\nDalam satu tempat.', textAlign: TextAlign.center,
           style: TextStyle(color: sub, fontSize: 15, height: 1.5)),
         const Spacer(flex: 4),
-        provBtn('google', FontAwesomeIcons.google, 'Lanjutkan dengan Google'),
+        provBtn('google', const GoogleMark(), 'Lanjutkan dengan Google'),
         const SizedBox(height: 12),
-        provBtn('github', FontAwesomeIcons.github, 'Lanjutkan dengan GitHub'),
+        provBtn('github', const GithubMark(), 'Lanjutkan dengan GitHub'),
         const SizedBox(height: 18),
         const Text('Dengan masuk, kamu menyetujui ketentuan penggunaan EVELYN.',
           textAlign: TextAlign.center, style: TextStyle(color: sub, fontSize: 11)),
@@ -347,4 +346,38 @@ class MiniPlayer extends StatelessWidget {
         IconButton(icon: const Icon(Icons.skip_next_rounded, size: 28), onPressed: nextSong),
       ]))));
   });
+}
+
+class GoogleMark extends StatelessWidget {
+  const GoogleMark({super.key});
+  @override
+  Widget build(BuildContext c) => Container(width: 22, height: 22, alignment: Alignment.center,
+    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+    child: ShaderMask(
+      shaderCallback: (r) => const LinearGradient(
+        colors: [Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853), Color(0xFF4285F4)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(r),
+      child: const Text('G', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16, height: 1.1))));
+}
+
+class GithubMark extends StatelessWidget {
+  const GithubMark({super.key});
+  @override
+  Widget build(BuildContext c) => CustomPaint(size: const Size(22, 22), painter: _GhPainter());
+}
+class _GhPainter extends CustomPainter {
+  @override
+  void paint(Canvas cv, Size sz) {
+    final w = sz.width, p = Paint()..color = Colors.white;
+    cv.drawCircle(Offset(w / 2, w / 2), w / 2, p);
+    final k = Paint()..color = Colors.black;
+    cv.drawCircle(Offset(w / 2, w * 0.46), w * 0.27, k);
+    cv.drawPath(Path()
+      ..moveTo(w * 0.27, w * 0.30)..lineTo(w * 0.33, w * 0.16)..lineTo(w * 0.45, w * 0.26)..close(), k);
+    cv.drawPath(Path()
+      ..moveTo(w * 0.73, w * 0.30)..lineTo(w * 0.67, w * 0.16)..lineTo(w * 0.55, w * 0.26)..close(), k);
+    cv.drawRect(Rect.fromLTWH(w * 0.44, w * 0.66, w * 0.12, w * 0.24), k);
+  }
+  @override
+  bool shouldRepaint(_) => false;
 }
