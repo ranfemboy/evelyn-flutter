@@ -179,7 +179,7 @@ class _PD extends State<PlaylistDetail> {
   @override
   Widget build(BuildContext c) => Scaffold(
     appBar: AppBar(backgroundColor: bg, title: Text(name), actions: [
-      IconButton(icon: const Icon(Icons.ios_share), onPressed: () => Share.share('Dengarkan playlist "$name" di EVELYN\nhttps://evelyn.ran.my.id/$code')),
+      IconButton(icon: const Icon(Icons.ios_share), onPressed: () => Share.share('Dengarkan playlist "$name" di EVELYN\nhttps://evelynn.biz.id/$code')),
       PopupMenuButton<String>(
         onSelected: (v) => v == 'rename' ? rename() : remove(),
         itemBuilder: (_) => const [

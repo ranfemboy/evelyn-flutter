@@ -11,7 +11,7 @@ import 'player_page.dart';
 import 'profile.dart';
 import 'island.dart';
 
-const apiUrl = 'https://api.ran.my.id';
+const apiUrl = 'https://api.evelynn.biz.id';
 const bg = Color(0xFF000000), accent = Colors.white, sub = Color(0xFF9A9A9A);
 const store = FlutterSecureStorage();
 String token = '';

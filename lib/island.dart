@@ -30,6 +30,8 @@ class Island {
     });
     now.addListener(sync);
     player.playingStream.listen((_) => sync());
+    player.durationStream.listen((_) => sync());
+    player.positionDiscontinuityStream.listen((_) => sync());
   }
 
   static Future<void> sync() async {
@@ -39,6 +41,8 @@ class Island {
       await ch.invokeMethod('show', {
         'title': '${s['title'] ?? ''}', 'artist': '${s['artist'] ?? ''}',
         'thumb': s['thumbnail'], 'playing': player.playing,
+        'pos': player.position.inMilliseconds,
+        'dur': player.duration?.inMilliseconds ?? 0,
       });
     } catch (_) {}
   }

@@ -23,7 +23,9 @@ class MainActivity : AudioServiceActivity() {
                 "show" -> {
                     Island.show(applicationContext, call.argument<String>("title") ?: "",
                         call.argument<String>("artist") ?: "", call.argument<String>("thumb"),
-                        call.argument<Boolean>("playing") ?: false)
+                        call.argument<Boolean>("playing") ?: false,
+                        call.argument<Number>("pos")?.toLong() ?: 0L,
+                        call.argument<Number>("dur")?.toLong() ?: 0L)
                     result.success(true)
                 }
                 "hide" -> { Island.hide(); result.success(true) }
