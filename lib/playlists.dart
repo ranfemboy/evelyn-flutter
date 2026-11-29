@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'main.dart';
 
 void snack(BuildContext c, String t) => ScaffoldMessenger.of(c)
@@ -32,7 +33,7 @@ Future<void> songSheet(BuildContext c, Map s) async {
   List pls = [];
   try { final x = await getJ('/playlists'); if (x is List) pls = x; } catch (_) {}
   if (!c.mounted) return;
-  showModalBottomSheet(context: c, backgroundColor: const Color(0xFF131923),
+  showModalBottomSheet(context: c, backgroundColor: const Color(0xEE111111),
     builder: (d) => SafeArea(child: ListView(shrinkWrap: true, children: [
       ListTile(leading: const Icon(Icons.queue_music, color: accent),
         title: const Text('Putar berikutnya'),
@@ -136,13 +137,13 @@ class PlaylistDetail extends StatefulWidget {
 }
 class _PD extends State<PlaylistDetail> {
   late String name = '${widget.p['name']}';
-  String? cover; List songs = [];
+  String? cover, code; List songs = [];
   String get id => '${widget.p['id']}';
-  @override void initState() { super.initState(); cover = widget.p['cover']; load(); }
+  @override void initState() { super.initState(); cover = widget.p['cover']; code = widget.p['code']; load(); }
   Future<void> load() async {
     try {
       final x = await getJ('/playlists/$id');
-      if (mounted) setState(() { songs = x['songs'] ?? []; cover = x['cover']; name = x['name']; });
+      if (mounted) setState(() { songs = x['songs'] ?? []; cover = x['cover']; code = x['code']; name = x['name']; });
     } catch (_) {}
   }
   Future<void> pickCover() async {
@@ -170,6 +171,7 @@ class _PD extends State<PlaylistDetail> {
   @override
   Widget build(BuildContext c) => Scaffold(
     appBar: AppBar(backgroundColor: bg, title: Text(name), actions: [
+      IconButton(icon: const Icon(Icons.ios_share), onPressed: () => Share.share('Dengarkan playlist "$name" di EVELYN\nhttps://evelyn.ran.my.id/$code')),
       PopupMenuButton<String>(
         onSelected: (v) => v == 'rename' ? rename() : remove(),
         itemBuilder: (_) => const [
