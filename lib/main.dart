@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -14,6 +15,7 @@ import 'settings.dart';
 import 'theme.dart';
 
 const apiUrl = 'https://api.evelynn.biz.id';
+const webClientId = '566999742869-ua2ik829kklo293mfvu123t8h4j7kliv.apps.googleusercontent.com';
 const bg = Color(0xFF000000), accent = Colors.white, sub = Color(0xFF9A9A9A);
 const store = FlutterSecureStorage();
 String token = '';
@@ -128,6 +130,32 @@ class _G extends State<Gate> {
     catch (_) { setState(() => ok = false); }
   }
   Future<void> login(String p) async {
+    if (p == 'google') return loginGoogle();
+    return loginWeb(p);
+  }
+  Future<void> loginGoogle() async {
+    setState(() => busy = 'google');
+    try {
+      final gs = GoogleSignIn(serverClientId: webClientId, scopes: ['email']);
+      await gs.signOut();
+      final acc = await gs.signIn();
+      if (acc == null) { if (mounted) setState(() => busy = null); return; }
+      final idt = (await acc.authentication).idToken;
+      if (idt == null) throw 'idToken kosong';
+      final r = await http.post(Uri.parse('$apiUrl/auth/google/token'),
+        headers: {'Content-Type': 'application/json'}, body: jsonEncode({'idToken': idt}));
+      final t = jsonDecode(r.body)['token'];
+      if (r.statusCode != 200 || t == null) throw 'server ${r.statusCode}';
+      token = t; await store.write(key: 'tok', value: t);
+      if (mounted) setState(() { ok = true; busy = null; });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Google native gagal: $e'), duration: const Duration(seconds: 6)));
+      return loginWeb('google');
+    }
+  }
+  Future<void> loginWeb(String p) async {
     setState(() => busy = p);
     try {
       final url = await FlutterWebAuth2.authenticate(
