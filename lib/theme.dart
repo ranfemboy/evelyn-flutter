@@ -58,6 +58,11 @@ class ThemeCtl {
     } catch (_) {}
   }
 
+  static Future<void> set(ThemeMode n) async {
+    mode.value = n;
+    try { await _s.write(key: 'theme', value: n.name); } catch (_) {}
+  }
+
   static Future<void> cycle() async {
     final n = mode.value == ThemeMode.dark ? ThemeMode.light
       : mode.value == ThemeMode.light ? ThemeMode.system : ThemeMode.dark;
