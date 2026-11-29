@@ -18,9 +18,21 @@ class _Obs with WidgetsBindingObserver {
 class Island {
   static const ch = MethodChannel('evelyn/island');
   static bool bg = false;
+  static bool enabled = true;
+
+  static Future<void> load() async {
+    try { enabled = (await store.read(key: 'island')) != 'off'; } catch (_) {}
+  }
+
+  static Future<void> setEnabled(bool v) async {
+    enabled = v;
+    try { await store.write(key: 'island', value: v ? 'on' : 'off'); } catch (_) {}
+    if (!v) hide();
+  }
 
   static void init() {
     WidgetsBinding.instance.addObserver(_Obs());
+    load();
     ch.setMethodCallHandler((c) async {
       if (c.method != 'cmd') return;
       final a = '${c.arguments}';
@@ -36,7 +48,7 @@ class Island {
 
   static Future<void> sync() async {
     final s = now.value;
-    if (!bg || s == null) return;
+    if (!enabled || !bg || s == null) return;
     try {
       await ch.invokeMethod('show', {
         'title': '${s['title'] ?? ''}', 'artist': '${s['artist'] ?? ''}',

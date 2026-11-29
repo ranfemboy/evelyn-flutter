@@ -12,9 +12,17 @@ class SettingsPage extends StatefulWidget {
 
 class _ST extends State<SettingsPage> {
   Map? u;
+  bool islandOn = Island.enabled;
   @override void initState() { super.initState(); load(); }
   Future<void> load() async {
     try { final x = await getJ('/me'); if (mounted) setState(() => u = x); } catch (_) {}
+  }
+
+  Future<void> toggleIsland() async {
+    final v = !islandOn;
+    setState(() => islandOn = v);
+    await Island.setEnabled(v);
+    if (v && !await Island.has()) await Island.ask();
   }
 
   void openProfile() {
@@ -113,6 +121,11 @@ class _ST extends State<SettingsPage> {
       profileCard(c),
       section(c, 'TAMPILAN'),
       group(c, [themeRow(c)]),
+      section(c, 'PEMUTAR'),
+      group(c, [
+        row(c, Icons.graphic_eq_rounded, 'Pil melayang', onTap: toggleIsland,
+          trailing: Switch(value: islandOn, onChanged: (_) => toggleIsland())),
+      ]),
       section(c, 'IZIN'),
       group(c, [
         row(c, Icons.picture_in_picture_alt_rounded, 'Bar melayang', onTap: () => Island.ask(),
