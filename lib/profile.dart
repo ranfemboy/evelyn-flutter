@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'main.dart';
 import 'playlists.dart';
-import 'overlay_bar.dart';
 
 class ProfilePage extends StatefulWidget {
   final VoidCallback onLogout;
@@ -65,7 +64,6 @@ class _PF extends State<ProfilePage> {
       tile(Icons.edit_rounded, 'Ganti nama tampilan', rename),
       tile(Icons.account_circle_rounded, 'Ganti foto profil', () => pick('avatar')),
       tile(Icons.image_rounded, 'Ganti banner', () => pick('banner')),
-      tile(Icons.picture_in_picture_alt_rounded, 'Bar melayang (di atas aplikasi lain)', () => IslandHost.askPermission()),
       tile(Icons.logout_rounded, 'Keluar', widget.onLogout),
     ]);
   }

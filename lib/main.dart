@@ -9,7 +9,6 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'playlists.dart';
 import 'player_page.dart';
 import 'profile.dart';
-import 'overlay_bar.dart';
 
 const apiUrl = 'https://api.ran.my.id';
 const bg = Color(0xFF000000), accent = Colors.white, sub = Color(0xFF9A9A9A);
@@ -60,7 +59,6 @@ Future<void> main() async {
       androidNotificationChannelName: 'EVELYN', androidNotificationOngoing: true);
   token = await store.read(key: 'tok') ?? '';
   player.processingStateStream.listen((s) { if (s == ProcessingState.completed) nextSong(); });
-  IslandHost.init();
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData.dark(useMaterial3: true).copyWith(scaffoldBackgroundColor: bg,
@@ -382,9 +380,4 @@ class _GhPainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(_) => false;
-}
-
-@pragma("vm:entry-point")
-void overlayMain() {
-  runApp(const MaterialApp(debugShowCheckedModeBanner: false, home: OverlayBar()));
 }
