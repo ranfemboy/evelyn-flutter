@@ -42,6 +42,18 @@ class EvelynTheme {
   static const Curve ios = Curves.easeOutCubic;
   static const Curve spring = Curves.elasticOut;
   static const Duration fast = Duration(milliseconds: 220);
+  // Saklar aksen nav: false = putih (hitam putih), true = aksen FFA481
+  static const bool navTint = false;
+  static Color navActive(Color fg) => navTint ? accent : fg;
+  // Token bersama
+  static const double sp1 = 4, sp2 = 8, sp3 = 12, sp4 = 16, sp5 = 24;
+  static const double rNav = 34, rMini = 26, rCover = 12;
+  // Satu material kaca untuk nav, mini player, kartu, sheet
+  static BoxDecoration glassDeco(EvelynColors col, double radius) => BoxDecoration(
+    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      colors: [col.fg.withOpacity(0.16), col.fg.withOpacity(0.06)]),
+    border: Border.all(color: col.fg.withOpacity(0.16), width: 0.7),
+    borderRadius: BorderRadius.circular(radius));
 
   // Kalau terasa patah-patah di HP, turunkan ke 0.6 atau 0.4 (1.0 = blur penuh).
   static const double blurScale = 1.0;

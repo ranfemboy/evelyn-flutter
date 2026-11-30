@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
@@ -303,6 +304,17 @@ class Shell extends StatefulWidget { final VoidCallback onLogout; const Shell({s
 class _S extends State<Shell> {
   final pc = PageController();
   int tab = 0;
+  bool compact = false;
+  bool onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n is ScrollUpdateNotification) {
+      final d = n.scrollDelta ?? 0;
+      if (d > 4 && !compact && n.metrics.pixels > 40) setState(() => compact = true);
+      else if (d < -4 && compact) setState(() => compact = false);
+    }
+    if (n.metrics.pixels <= 0 && compact) setState(() => compact = false);
+    return false;
+  }
   void go(int i) {
     setState(() => tab = i);
     pc.animateToPage(i, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
@@ -316,51 +328,120 @@ class _S extends State<Shell> {
   Widget build(BuildContext c) => Scaffold(body: Stack(children: [
     const Positioned.fill(child: Backdrop()),
     SafeArea(child: Column(children: [
-      Expanded(child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), children: [
+      Expanded(child: NotificationListener<ScrollNotification>(onNotification: onScroll, child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), children: [
         const Keep(HomePage()), const Keep(PlaylistsPage()), Keep(SettingsPage(onLogout: widget.onLogout)),
-      ])),
+      ]))),
       const MiniPlayer(),
-      GlassNav(index: tab, onChange: go),
+      GlassNav(index: tab, onChange: go, compact: compact),
     ])),
   ]));
 }
 
-class GlassNav extends StatelessWidget {
-  final int index; final ValueChanged<int> onChange;
-  const GlassNav({super.key, required this.index, required this.onChange});
+const Curve _lead = Cubic(0.3, 1.35, 0.5, 1.0);
+
+class GlassNav extends StatefulWidget {
+  final int index; final ValueChanged<int> onChange; final bool compact;
+  const GlassNav({super.key, required this.index, required this.onChange, this.compact = false});
   static const items = [
     (Icons.home_outlined, Icons.home_rounded, 'Home'),
     (Icons.library_music_outlined, Icons.library_music_rounded, 'Playlist'),
     (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
+  @override State<GlassNav> createState() => _GN();
+}
+class _GN extends State<GlassNav> {
+  int prev = 0;
+  double? dragX;
+  int lastAt = -1;
+  @override
+  void didUpdateWidget(covariant GlassNav old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) prev = old.index;
+  }
+  void pick(int i) {
+    if (i == widget.index) return;
+    HapticFeedback.selectionClick();
+    widget.onChange(i);
+  }
   @override
   Widget build(BuildContext c) {
     final col = EvelynColors.of(c);
-    return ClipRect(child: BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-      child: Container(
-        padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + MediaQuery.of(c).padding.bottom * 0.5),
-        decoration: BoxDecoration(
-          color: col.bg.withOpacity(0.72),
-          border: Border(top: BorderSide(color: col.fg.withOpacity(0.08), width: 0.5))),
-        child: LayoutBuilder(builder: (_, cs) {
-          final w = cs.maxWidth / items.length;
-          int at(double x) => (x / w).floor().clamp(0, items.length - 1).toInt();
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => onChange(at(d.localPosition.dx)),
-            onHorizontalDragUpdate: (d) { final i = at(d.localPosition.dx); if (i != index) onChange(i); },
-            child: Row(children: [for (var i = 0; i < items.length; i++) Expanded(child: AnimatedScale(
-              scale: i == index ? 1.0 : 0.94, duration: EvelynTheme.fast, curve: EvelynTheme.ios,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(i == index ? items[i].$2 : items[i].$1, size: 26,
-                  color: i == index ? EvelynTheme.accent : col.sub),
-                const SizedBox(height: 3),
-                Text(c.t('nav_${items[i].$3.toLowerCase()}'), style: TextStyle(
-                  fontSize: 10, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500,
-                  color: i == index ? EvelynTheme.accent : col.sub)),
-              ])))]));
-        }))));
+    final items = GlassNav.items;
+    final on = EvelynTheme.navActive(col.fg);
+    final off = col.fg.withOpacity(0.55);
+    final right = widget.index >= prev;
+    final still = MediaQuery.of(c).disableAnimations;
+    final frac = widget.compact ? 0.62 : 1.0;
+    return Center(child: AnimatedContainer(
+      duration: still ? Duration.zero : const Duration(milliseconds: 420),
+      curve: _lead,
+      width: (MediaQuery.of(c).size.width - 36) * frac,
+      margin: const EdgeInsets.fromLTRB(0, 0, 0, 10),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(34),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: EvelynTheme.glassDeco(col, EvelynTheme.rNav),
+            child: SizedBox(height: widget.compact ? 50 : 58, child: LayoutBuilder(builder: (_, cs) {
+              final w = cs.maxWidth / items.length;
+              int at(double x) => (x / w).floor().clamp(0, items.length - 1).toInt();
+              final dragging = dragX != null;
+              final shown = dragging ? at(dragX!) : widget.index;
+              final l = widget.index * w, r = (widget.index + 1) * w;
+              Widget capsule(double left, double width) => Positioned(
+                left: left, width: width, top: 0, bottom: 0,
+                child: Container(decoration: BoxDecoration(
+                  color: col.fg.withOpacity(0.18),
+                  border: Border.all(color: col.fg.withOpacity(0.24), width: 0.6),
+                  borderRadius: BorderRadius.circular(28))));
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (d) => pick(at(d.localPosition.dx)),
+                onHorizontalDragStart: (d) {
+                  lastAt = at(d.localPosition.dx);
+                  setState(() => dragX = d.localPosition.dx);
+                },
+                onHorizontalDragUpdate: (d) {
+                  final x = d.localPosition.dx.clamp(0.0, cs.maxWidth).toDouble();
+                  final k = at(x);
+                  if (k != lastAt) { lastAt = k; HapticFeedback.selectionClick(); }
+                  setState(() => dragX = x);
+                },
+                onHorizontalDragEnd: (_) {
+                  final k = at(dragX ?? 0);
+                  setState(() => dragX = null);
+                  pick(k);
+                },
+                onHorizontalDragCancel: () => setState(() => dragX = null),
+                child: Stack(children: [
+                  Positioned.fill(child: dragging
+                    ? Stack(children: [capsule((dragX! - w / 2).clamp(0.0, cs.maxWidth - w).toDouble(), w)])
+                    : TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: l),
+                        duration: Duration(milliseconds: right ? 520 : 260),
+                        curve: right ? Curves.easeOutCubic : _lead,
+                        builder: (_, lv, __) => TweenAnimationBuilder<double>(
+                          tween: Tween<double>(end: r),
+                          duration: Duration(milliseconds: right ? 260 : 520),
+                          curve: right ? _lead : Curves.easeOutCubic,
+                          builder: (_, rv, __) => Stack(children: [
+                            capsule(lv, (rv - lv).clamp(20.0, double.infinity).toDouble()),
+                          ])))),
+                  Row(children: [for (var i = 0; i < items.length; i++) Expanded(child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center, children: [
+                      AnimatedScale(scale: i == shown ? 1.14 : 1.0,
+                        duration: const Duration(milliseconds: 320), curve: Curves.easeOutBack,
+                        child: Icon(i == shown ? items[i].$2 : items[i].$1, size: 25,
+                          color: i == shown ? on : off)),
+                      if (!widget.compact) const SizedBox(height: 2),
+                      if (!widget.compact) Text(c.t('nav_${items[i].$3.toLowerCase()}'), style: TextStyle(
+                        fontSize: 10, fontWeight: i == shown ? FontWeight.w700 : FontWeight.w500,
+                        color: i == shown ? on : off)),
+                    ]))]),
+                ]));
+            })))))));
   }
 }
 
@@ -524,36 +605,43 @@ class MiniPlayer extends StatelessWidget {
   Widget build(BuildContext c) => ValueListenableBuilder<Map?>(valueListenable: now, builder: (ctx, s, __) {
     if (s == null) return const SizedBox.shrink();
     final col = EvelynColors.of(ctx);
-    return Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 6), child: GestureDetector(
-      onTap: () => Navigator.push(ctx, fade(const FullPlayer())),
-      child: ClipRRect(borderRadius: BorderRadius.circular(EvelynTheme.rCard),
-        child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: Container(
-            color: col.fg.withOpacity(0.12),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Padding(padding: const EdgeInsets.fromLTRB(8, 8, 4, 6), child: Row(children: [
-                coverBox(s['thumbnail'], 42),
-                const SizedBox(width: 10),
-                Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${s['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                  Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: col.sub, fontSize: 12)),
-                ])),
-                StreamBuilder<bool>(stream: player.playingStream, builder: (_, sn) => GestureDetector(
-                  onTap: () => sn.data == true ? player.pause() : player.play(),
-                  child: Container(width: 38, height: 38,
-                    decoration: const BoxDecoration(color: EvelynTheme.accent, shape: BoxShape.circle),
-                    child: Icon(sn.data == true ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      size: 24, color: EvelynTheme.onAccent)))),
-                IconButton(icon: const Icon(Icons.skip_next_rounded, size: 28), onPressed: nextSong),
-              ])),
-              StreamBuilder<Duration>(stream: player.positionStream, builder: (_, ps) =>
-                StreamBuilder<Duration?>(stream: player.durationStream, builder: (_, ds) {
-                  final d = (ds.data ?? Duration.zero).inMilliseconds;
-                  final v = d > 0 ? ((ps.data ?? Duration.zero).inMilliseconds / d).clamp(0.0, 1.0) : 0.0;
-                  return LinearProgressIndicator(value: v, minHeight: 2,
-                    color: EvelynTheme.accent, backgroundColor: col.fg.withOpacity(0.10));
-                })),
-            ]))))));
+    final tint = EvelynTheme.navActive(col.fg);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+      child: GestureDetector(
+        onTap: () => Navigator.push(ctx, fade(const FullPlayer())),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(26),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+            child: Container(
+              decoration: EvelynTheme.glassDeco(col, EvelynTheme.rMini),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 6, 6),
+                  child: Row(children: [
+                    Hero(tag: 'cover', child: coverBox(s['thumbnail'], 42, radius: EvelynTheme.rCover)),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${s['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                      Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: col.sub, fontSize: 12)),
+                    ])),
+                    StreamBuilder<bool>(stream: player.playingStream, builder: (_, sn) => GestureDetector(
+                      onTap: () => sn.data == true ? player.pause() : player.play(),
+                      child: Container(width: 38, height: 38,
+                        decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+                        child: Icon(sn.data == true ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          size: 24, color: col.bg)))),
+                    IconButton(icon: const Icon(Icons.skip_next_rounded, size: 28), onPressed: nextSong),
+                  ])),
+                StreamBuilder<Duration>(stream: player.positionStream, builder: (_, ps) =>
+                  StreamBuilder<Duration?>(stream: player.durationStream, builder: (_, ds) {
+                    final d = (ds.data ?? Duration.zero).inMilliseconds;
+                    final v = d > 0 ? ((ps.data ?? Duration.zero).inMilliseconds / d).clamp(0.0, 1.0).toDouble() : 0.0;
+                    return LinearProgressIndicator(value: v, minHeight: 2,
+                      color: tint, backgroundColor: col.fg.withOpacity(0.10));
+                  })),
+              ]))))));
   });
 }
 

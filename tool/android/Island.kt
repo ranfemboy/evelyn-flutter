@@ -30,15 +30,15 @@ object IslandCfg {
     const val B_H = 70; const val C_H = 180          // dp, state B & C
     const val WIDTH_FRAC = 0.9f                      // lebar B & C
     const val R_B = 36f; const val R_C = 44f         // radius dp
-    const val RESP_LEAD = 0.38f; const val RESP_LAG = 0.45f
-    const val DAMP = 0.75f; const val RESP_SCALE = 0.4f
-    const val BLUR_MAX = 10f; const val STAGGER_MS = 35L; const val SWAP_MS = 150L
+    const val RESP_LEAD = 0.36f; const val RESP_LAG = 0.42f
+    const val DAMP = 0.80f; const val RESP_SCALE = 0.4f
+    const val BLUR_MAX = 10f; const val STAGGER_MS = 40L; const val SWAP_MS = 150L
     const val AUTO_COLLAPSE_MS = 6000L
     const val TINT_ALPHA = 148                       // 58% (mode fallback)
     const val SHEEN_TOP = 41; const val SHEEN_BOTTOM = 10   // 16% -> 4%
     const val BORDER_TOP = 89; const val BORDER_BOTTOM = 20 // 35% -> 8%
-    const val GLOW_MS = 600f; const val SHINE_MS = 600f
-    const val BOUNCE = 0.06f
+    const val GLOW_MS = 700f; const val SHINE_MS = 700f
+    const val BOUNCE = 0.05f
     const val PRESS_ISLAND = 1.04f; const val PRESS_BTN = 0.94f
     val ACCENT = Color.WHITE
 }

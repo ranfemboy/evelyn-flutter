@@ -7,3 +7,4 @@ ios/
 pubspec.lock
 !tool/android/
 !tool/android/*.kt
+*.bak*

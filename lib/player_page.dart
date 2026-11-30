@@ -30,7 +30,7 @@ class FullPlayer extends StatelessWidget {
             Center(child: Container(
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(28),
                 boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 40, offset: Offset(0, 18))]),
-              child: coverBox(s['thumbnail'], side, radius: 28))),
+              child: Hero(tag: 'cover', child: coverBox(s['thumbnail'], side, radius: 28)))),
             const SizedBox(height: 32),
             Text('${s['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
