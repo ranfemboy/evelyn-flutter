@@ -4,6 +4,7 @@ import 'profile.dart';
 import 'island.dart';
 import 'theme.dart';
 import 'l10n.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsPage extends StatefulWidget {
   final VoidCallback onLogout;
@@ -147,6 +148,10 @@ class _ST extends State<SettingsPage> {
       section(c, c.t('s_about')),
       group(c, [
         row(c, Icons.info_outline_rounded, c.t('version'), trailing: Text('0.1.0', style: TextStyle(color: sub))),
+        row(c, Icons.privacy_tip_outlined, c.t('privacy'), onTap: () => launchUrl(Uri.parse('https://evelynn.biz.id/privacy'), mode: LaunchMode.externalApplication),
+          trailing: Icon(Icons.chevron_right_rounded, color: sub)),
+        row(c, Icons.description_outlined, c.t('terms'), onTap: () => launchUrl(Uri.parse('https://evelynn.biz.id/terms'), mode: LaunchMode.externalApplication),
+          trailing: Icon(Icons.chevron_right_rounded, color: sub)),
       ]),
       section(c, c.t('s_session')),
       group(c, [
