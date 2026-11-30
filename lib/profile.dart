@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'main.dart';
 import 'playlists.dart';
-import 'island.dart';
 import 'theme.dart';
 import 'l10n.dart';
 
@@ -14,59 +13,123 @@ class ProfilePage extends StatefulWidget {
 }
 class _PF extends State<ProfilePage> {
   Map? u;
+  int plCount = 0, songCount = 0;
+  bool up = false;
+
   @override void initState() { super.initState(); load(); }
+
   Future<void> load() async {
     try { final x = await getJ('/me'); if (mounted) setState(() => u = x); } catch (_) {}
+    try {
+      final x = await getJ('/playlists');
+      if (x is List && mounted) {
+        var n = 0;
+        for (final p in x) { n += int.tryParse('${p['count']}') ?? 0; }
+        setState(() { plCount = x.length; songCount = n; });
+      }
+    } catch (_) {}
   }
+
   Future<void> pick(String kind) async {
+    if (up) return;
     final x = await ImagePicker().pickImage(source: ImageSource.gallery,
       maxWidth: kind == 'banner' ? 1600 : 800, imageQuality: 85);
     if (x == null) return;
     final bytes = await x.readAsBytes();
     final p = x.path.toLowerCase();
     final mime = p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+    if (mounted) setState(() => up = true);
     try {
       final r = await http.put(Uri.parse('$apiUrl/me/$kind'),
         headers: {'Authorization': 'Bearer $token', 'Content-Type': mime}, body: bytes);
-      if (r.statusCode == 200) { await load(); if (mounted) snack(context, 'Tersimpan'); }
-      else if (mounted) snack(context, 'Gagal mengunggah');
-    } catch (_) { if (mounted) snack(context, 'Gagal mengunggah'); }
+      if (r.statusCode == 200) { await load(); if (mounted) snack(context, context.t('p_saved')); }
+      else if (mounted) snack(context, context.t('upload_fail'));
+    } catch (_) { if (mounted) snack(context, context.t('upload_fail')); }
+    if (mounted) setState(() => up = false);
   }
+
   Future<void> rename() async {
-    final n = await askName(context, 'Nama tampilan', '${u?['display_name'] ?? ''}');
+    final n = await askName(context, context.t('p_name'), '${u?['display_name'] ?? ''}');
     if (n == null) return;
     await http.patch(Uri.parse('$apiUrl/me'), headers: hdr, body: '{"display_name":${jsonStr(n)}}');
     load();
   }
-  Widget tile(IconData i, String t, VoidCallback f) => GestureDetector(onTap: f,
-    child: Padding(padding: const EdgeInsets.only(bottom: 10),
-      child: Glass(radius: 16, pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        child: Row(children: [Icon(i, size: 22), const SizedBox(width: 14),
-          Text(t, style: const TextStyle(fontWeight: FontWeight.w600))]))));
+
+  Widget badge(IconData i) => Container(
+    padding: const EdgeInsets.all(7),
+    decoration: const BoxDecoration(color: EvelynTheme.accent, shape: BoxShape.circle),
+    child: Icon(i, size: 15, color: EvelynTheme.onAccent));
+
+  Widget stat(EvelynColors k, String v, String label) => Expanded(child: Glass(
+    radius: EvelynTheme.rCard, pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(v, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 2),
+      Text(label, style: TextStyle(color: k.sub, fontSize: 12)),
+    ])));
+
+  Widget pillBtn(EvelynColors k, IconData i, String t, VoidCallback f) => Expanded(child: OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(foregroundColor: k.fg, shape: const StadiumBorder(),
+      side: BorderSide(color: k.glassBorder), padding: const EdgeInsets.symmetric(vertical: 14)),
+    onPressed: up ? null : f, icon: Icon(i, size: 18), label: Text(t)));
+
   @override
   Widget build(BuildContext c) {
+    final k = EvelynColors.of(c);
     final banner = u?['banner_url'], avatar = u?['avatar_url'];
     return ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-      const SizedBox(height: 12),
-      Stack(clipBehavior: Clip.none, children: [
-        GestureDetector(onTap: () => pick('banner'), child: Container(
-          height: 170, width: double.infinity,
-          decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(22),
-            image: banner != null ? DecorationImage(image: NetworkImage(banner), fit: BoxFit.cover) : null),
-          child: banner == null ? Center(child: Text(c.t('p_banner_hint'), style: const TextStyle(color: sub))) : null)),
-        Positioned(left: 18, bottom: -46, child: GestureDetector(onTap: () => pick('avatar'), child: Container(
-          padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: EvelynColors.of(c).bg, shape: BoxShape.circle),
-          child: CircleAvatar(radius: 44, backgroundColor: Colors.white12,
-            backgroundImage: avatar != null ? NetworkImage(avatar) : null,
-            child: avatar == null ? const Icon(Icons.person, size: 40) : null)))),
+      if (up) Padding(padding: const EdgeInsets.only(bottom: 6),
+        child: LinearProgressIndicator(minHeight: 3, color: EvelynTheme.accent,
+          backgroundColor: k.fg.withOpacity(0.1)))
+      else const SizedBox(height: 9),
+      LayoutBuilder(builder: (_, cs) {
+        final bh = cs.maxWidth * 9 / 16;
+        return SizedBox(height: bh + 52, child: Stack(children: [
+          Positioned(top: 0, left: 0, right: 0, height: bh, child: GestureDetector(
+            onTap: () => pick('banner'),
+            child: ClipRRect(borderRadius: BorderRadius.circular(EvelynTheme.rCard),
+              child: Container(color: k.glassA,
+                child: banner != null
+                  ? Image.network('$banner', fit: BoxFit.cover, width: double.infinity, height: bh,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink())
+                  : Center(child: Text(c.t('p_banner_hint'), style: TextStyle(color: k.sub))))))),
+          Positioned(right: 10, top: 10, child: IgnorePointer(child: badge(Icons.photo_camera_rounded))),
+          Positioned(left: 16, top: bh - 44, child: GestureDetector(
+            onTap: () => pick('avatar'),
+            child: Stack(children: [
+              Container(padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(color: k.bg, shape: BoxShape.circle),
+                child: CircleAvatar(radius: 44, backgroundColor: k.glassA,
+                  backgroundImage: avatar != null ? NetworkImage('$avatar') : null,
+                  child: avatar == null ? const Icon(Icons.person, size: 40) : null)),
+              Positioned(right: 2, bottom: 2, child: badge(Icons.photo_camera_rounded)),
+            ]))),
+        ]));
+      }),
+      const SizedBox(height: 6),
+      Text('${u?['display_name'] ?? '...'}', maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: serif(28, w: FontWeight.w800)),
+      const SizedBox(height: 2),
+      Text('@${u?['username'] ?? ''}  ·  ${u?['provider'] ?? ''}', style: TextStyle(color: k.sub)),
+      const SizedBox(height: 20),
+      Row(children: [
+        stat(k, '$plCount', c.t('st_playlists')), const SizedBox(width: 10),
+        stat(k, '$songCount', c.t('st_songs')),
       ]),
-      const SizedBox(height: 58),
-      Text('${u?['display_name'] ?? '...'}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-      Text('@${u?['username'] ?? ''}  ·  ${u?['provider'] ?? ''}', style: const TextStyle(color: sub)),
-      const SizedBox(height: 22),
-      tile(Icons.edit_rounded, c.t('p_rename'), rename),
-      tile(Icons.account_circle_rounded, c.t('p_avatar'), () => pick('avatar')),
-      tile(Icons.image_rounded, c.t('p_banner'), () => pick('banner')),
+      const SizedBox(height: 20),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        style: FilledButton.styleFrom(backgroundColor: EvelynTheme.accent,
+          foregroundColor: EvelynTheme.onAccent, shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(vertical: 15)),
+        onPressed: rename, icon: const Icon(Icons.edit_rounded, size: 18),
+        label: Text(c.t('p_rename'), style: const TextStyle(fontWeight: FontWeight.w800)))),
+      const SizedBox(height: 10),
+      Row(children: [
+        pillBtn(k, Icons.account_circle_rounded, c.t('p_photo_s'), () => pick('avatar')),
+        const SizedBox(width: 10),
+        pillBtn(k, Icons.image_rounded, c.t('p_banner_s'), () => pick('banner')),
+      ]),
+      const SizedBox(height: 24),
     ]);
   }
 }

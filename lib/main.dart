@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -18,7 +19,7 @@ import 'deeplink.dart';
 
 const apiUrl = 'https://api.evelynn.biz.id';
 const webClientId = '566999742869-ua2ik829kklo293mfvu123t8h4j7kliv.apps.googleusercontent.com';
-const bg = Color(0xFF000000), accent = Colors.white, sub = Color(0xFF9A9A9A);
+const bg = Color(0xFF121212), accent = EvelynTheme.accent, sub = Color(0xFF9A9A9A);
 const store = FlutterSecureStorage();
 String token = '';
 
@@ -32,26 +33,103 @@ Future<void> postJ(String p, Map b) async {
   try { await http.post(Uri.parse(apiUrl + p), headers: hdr, body: jsonEncode(b)); } catch (_) {}
 }
 
+final likedIds = ValueNotifier<Set<String>>({});
+Future<void> loadLiked() async {
+  try {
+    final x = await getJ('/liked/ids');
+    if (x is Map && x['ids'] is List) likedIds.value = {for (final e in x['ids']) '$e'};
+  } catch (_) {}
+}
+Future<void> toggleLike(Map s) async {
+  final id = '${s['id']}';
+  final was = likedIds.value.contains(id);
+  likedIds.value = was ? ({...likedIds.value}..remove(id)) : {...likedIds.value, id};
+  try {
+    final r = was
+      ? await http.delete(Uri.parse('$apiUrl/liked/$id'), headers: hdr)
+      : await http.post(Uri.parse('$apiUrl/liked'), headers: hdr, body: jsonEncode(s));
+    if (r.statusCode != 200) throw 'x';
+  } catch (_) {
+    likedIds.value = was ? {...likedIds.value, id} : ({...likedIds.value}..remove(id));
+  }
+}
+
 final player = AudioPlayer();
 final queue = ValueNotifier<List<Map>>([]);
 final now = ValueNotifier<Map?>(null);
 
-Future<void> playSong(Map s) async {
+enum Rep { off, all, one }
+final shuffleOn = ValueNotifier<bool>(false);
+final repeatMode = ValueNotifier<Rep>(Rep.off);
+List<Map> ctxList = [];
+int _fails = 0;
+
+List<Map> _shuf(List<Map> l) { final r = [...l]; r.shuffle(math.Random()); return r; }
+
+Future<void> playSong(Map s) { ctxList = [s]; return _play(s); }
+
+Future<void> _play(Map s) async {
   now.value = s;
-  await player.setAudioSource(AudioSource.uri(
-    Uri.parse('$apiUrl/music/stream/${s['id']}?token=$token'),
-    tag: MediaItem(id: '${s['id']}', title: '${s['title'] ?? ''}', artist: s['artist']?.toString(),
-        artUri: s['thumbnail'] != null ? Uri.parse(s['thumbnail']) : null)));
-  player.play();
-  postJ('/history/play', s);
+  try {
+    await player.setAudioSource(AudioSource.uri(
+      Uri.parse('$apiUrl/music/stream/${s['id']}?token=$token'),
+      tag: MediaItem(id: '${s['id']}', title: '${s['title'] ?? ''}', artist: s['artist']?.toString(),
+          artUri: s['thumbnail'] != null ? Uri.parse(s['thumbnail']) : null)));
+    _fails = 0;
+    player.play();
+    postJ('/history/play', s);
+  } catch (_) {
+    if (++_fails < 3) { nextSong(); } else { _fails = 0; }
+  }
 }
+
+void playContext(List<Map> songs, {int start = 0}) {
+  if (songs.isEmpty) return;
+  ctxList = [...songs];
+  _fails = 0;
+  final i = start.clamp(0, songs.length - 1).toInt();
+  final first = songs[i];
+  if (shuffleOn.value) {
+    final rest = [...songs]..removeAt(i);
+    queue.value = _shuf(rest);
+  } else {
+    queue.value = songs.sublist(i + 1);
+  }
+  _play(first);
+}
+
 void nextSong() {
-  if (queue.value.isEmpty) return;
+  if (queue.value.isEmpty) {
+    if (repeatMode.value == Rep.all && ctxList.isNotEmpty) {
+      final l = shuffleOn.value ? _shuf(ctxList) : [...ctxList];
+      final s = l.removeAt(0);
+      queue.value = l;
+      _play(s);
+    }
+    return;
+  }
   final q = [...queue.value];
   final s = q.removeAt(0);
   queue.value = q;
-  playSong(s);
+  _play(s);
 }
+
+void setShuffle(bool v) {
+  shuffleOn.value = v;
+  if (v) {
+    queue.value = _shuf(queue.value);
+  } else if (ctxList.isNotEmpty && now.value != null) {
+    final i = ctxList.indexWhere((e) => '${e['id']}' == '${now.value!['id']}');
+    if (i >= 0) queue.value = ctxList.sublist(i + 1);
+  }
+}
+
+void cycleRepeat() {
+  final n = repeatMode.value == Rep.off ? Rep.all : repeatMode.value == Rep.all ? Rep.one : Rep.off;
+  repeatMode.value = n;
+  player.setLoopMode(n == Rep.one ? LoopMode.one : LoopMode.off);
+}
+
 void addNext(Map s) => queue.value = [s, ...queue.value];
 
 Route fade(Widget w) => PageRouteBuilder(
@@ -230,6 +308,11 @@ class _S extends State<Shell> {
     pc.animateToPage(i, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
   }
   @override
+  void initState() {
+    super.initState();
+    loadLiked();
+  }
+  @override
   Widget build(BuildContext c) => Scaffold(body: Stack(children: [
     const Positioned.fill(child: Backdrop()),
     SafeArea(child: Column(children: [
@@ -246,33 +329,39 @@ class GlassNav extends StatelessWidget {
   final int index; final ValueChanged<int> onChange;
   const GlassNav({super.key, required this.index, required this.onChange});
   static const items = [
-    (Icons.home_rounded, 'Home'), (Icons.library_music_rounded, 'Playlist'), (Icons.settings_rounded, 'Settings'),
+    (Icons.home_outlined, Icons.home_rounded, 'Home'),
+    (Icons.library_music_outlined, Icons.library_music_rounded, 'Playlist'),
+    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
   @override
-  Widget build(BuildContext c) => Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-    child: Glass(radius: 30, blur: 30, pad: const EdgeInsets.all(5),
-      child: SizedBox(height: 56, child: LayoutBuilder(builder: (_, cs) {
-        final w = cs.maxWidth / items.length;
-        int at(double x) => (x / w).floor().clamp(0, items.length - 1).toInt();
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => onChange(at(d.localPosition.dx)),
-          onHorizontalDragUpdate: (d) { final i = at(d.localPosition.dx); if (i != index) onChange(i); },
-          child: Stack(children: [
-            AnimatedPositioned(duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic,
-              left: index * w, top: 0, bottom: 0, width: w,
-              child: Container(decoration: BoxDecoration(
-                color: EvelynColors.of(c).fg.withOpacity(0.16),
-                border: Border.all(color: EvelynColors.of(c).fg.withOpacity(0.22), width: 0.6),
-                borderRadius: BorderRadius.circular(24)))),
-            Row(children: [for (var i = 0; i < items.length; i++) Expanded(child: Column(
-              mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(items[i].$1, size: 23, color: i == index ? EvelynColors.of(c).fg : EvelynColors.of(c).sub),
-                const SizedBox(height: 2),
-                Text(c.t('nav_${items[i].$2.toLowerCase()}'), style: TextStyle(fontSize: 10, color: i == index ? EvelynColors.of(c).fg : EvelynColors.of(c).sub)),
-              ]))]),
-          ]));
-      }))));
+  Widget build(BuildContext c) {
+    final col = EvelynColors.of(c);
+    return ClipRect(child: BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + MediaQuery.of(c).padding.bottom * 0.5),
+        decoration: BoxDecoration(
+          color: col.bg.withOpacity(0.72),
+          border: Border(top: BorderSide(color: col.fg.withOpacity(0.08), width: 0.5))),
+        child: LayoutBuilder(builder: (_, cs) {
+          final w = cs.maxWidth / items.length;
+          int at(double x) => (x / w).floor().clamp(0, items.length - 1).toInt();
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (d) => onChange(at(d.localPosition.dx)),
+            onHorizontalDragUpdate: (d) { final i = at(d.localPosition.dx); if (i != index) onChange(i); },
+            child: Row(children: [for (var i = 0; i < items.length; i++) Expanded(child: AnimatedScale(
+              scale: i == index ? 1.0 : 0.94, duration: EvelynTheme.fast, curve: EvelynTheme.ios,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(i == index ? items[i].$2 : items[i].$1, size: 26,
+                  color: i == index ? EvelynTheme.accent : col.sub),
+                const SizedBox(height: 3),
+                Text(c.t('nav_${items[i].$3.toLowerCase()}'), style: TextStyle(
+                  fontSize: 10, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500,
+                  color: i == index ? EvelynTheme.accent : col.sub)),
+              ])))]));
+        })));
+  }
 }
 
 Widget h1(String t) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 12),
@@ -309,13 +398,21 @@ class SongCard extends StatelessWidget {
 class HomePage extends StatefulWidget { const HomePage({super.key}); @override State<HomePage> createState() => _H(); }
 class _H extends State<HomePage> {
   List data = [], hist = [];
+  bool loaded = false;
+  static const moods = [
+    ('Santai', 'lagu santai'), ('Semangat', 'lagu semangat'), ('Fokus', 'musik fokus belajar'),
+    ('Galau', 'lagu galau'), ('Pesta', 'party hits'), ('Tidur', 'musik tidur'),
+    ('Indonesia', 'lagu indonesia terpopuler'), ('Pop', 'pop hits'),
+    ('Hip hop', 'hip hop hits'), ('Rock', 'rock classics'), ('Lo-fi', 'lofi beats'),
+  ];
   @override void initState() {
     super.initState();
-    getJ('/home').then((x) { if (x is List && mounted) setState(() => data = x); }).catchError((_) {});
+    getJ('/home').then((x) { if (x is List && mounted) setState(() => data = x); }).catchError((_) {})
+      .whenComplete(() { if (mounted) setState(() => loaded = true); });
     getJ('/history/play').then((x) { if (x is List && mounted) setState(() => hist = x); }).catchError((_) {});
   }
-  Widget head(String t) => Padding(padding: const EdgeInsets.only(top: 22, bottom: 10),
-    child: Text(t, style: serif(21, w: FontWeight.w700)));
+  Widget head(String t) => Padding(padding: const EdgeInsets.only(top: 24, bottom: 10),
+    child: Text(t, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)));
   Widget carousel(String t, List songs) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     head(t),
     SizedBox(height: 214, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: songs.length,
@@ -327,34 +424,63 @@ class _H extends State<HomePage> {
     return Wrap(spacing: 10, runSpacing: 10, children: [for (final s in songs) SizedBox(width: w,
       child: GestureDetector(
         onTap: () => playSong(Map.from(s)), onLongPress: () => songSheet(context, Map.from(s)),
-        child: Glass(radius: 14, pad: const EdgeInsets.all(6), child: Row(children: [
+        child: Glass(radius: 10, pad: const EdgeInsets.all(6), child: Row(children: [
           coverBox(s['thumbnail'], 44), const SizedBox(width: 8),
           Expanded(child: Text('${s['title']}', maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
         ]))))]);
+  }
+  Widget chips(BuildContext c) {
+    final col = EvelynColors.of(c);
+    return SizedBox(height: 38, child: ListView.separated(scrollDirection: Axis.horizontal,
+      itemCount: moods.length, separatorBuilder: (_, __) => const SizedBox(width: 8),
+      itemBuilder: (_, i) => GestureDetector(
+        onTap: () => openPage(c, moods[i].$1, SearchPage(initial: moods[i].$2)),
+        child: Container(alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(color: col.fg.withOpacity(0.10),
+            borderRadius: BorderRadius.circular(EvelynTheme.rPill)),
+          child: Text(moods[i].$1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))))));
+  }
+  Widget emptyCard(BuildContext c) {
+    final col = EvelynColors.of(c);
+    return Container(margin: const EdgeInsets.only(top: 24), padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: col.fg.withOpacity(0.08), borderRadius: BorderRadius.circular(EvelynTheme.rCard)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Mulai dengarkan sesuatu', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text('Pilih suasana di atas atau cari lagu favoritmu.', style: TextStyle(color: col.sub)),
+        const SizedBox(height: 14),
+        GestureDetector(
+          onTap: () => openPage(c, c.t('search'), const SearchPage()),
+          child: Container(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
+            decoration: BoxDecoration(color: EvelynTheme.accent, borderRadius: BorderRadius.circular(EvelynTheme.rPill)),
+            child: const Text('Cari lagu', style: TextStyle(color: EvelynTheme.onAccent, fontWeight: FontWeight.w800)))),
+      ]));
   }
   @override
   Widget build(BuildContext c) => ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-    Padding(padding: const EdgeInsets.only(top: 14), child: Row(children: [
+    Padding(padding: const EdgeInsets.only(top: 14, bottom: 14), child: Row(children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(greet(c), style: TextStyle(fontSize: 13, color: EvelynColors.of(c).sub)),
-        Text('EVELYN', style: serif(32, w: FontWeight.w800, ls: 4)),
+        const Text('EVELYN', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 1)),
       ])),
       IconButton(icon: const Icon(Icons.search_rounded), onPressed: () => openPage(c, c.t('search'), const SearchPage())),
       IconButton(icon: const Icon(Icons.queue_music_rounded), onPressed: () => openPage(c, c.t('queue'), const QueuePage())),
     ])),
+    chips(c),
     if (hist.isNotEmpty) ...[head(c.t('recent')), recent(hist.take(6).toList())],
-    if (data.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+    if (!loaded) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+    if (loaded && data.isEmpty && hist.isEmpty) emptyCard(c),
     for (final d in data) carousel(d['title'], d['songs']),
-    const SizedBox(height: 12),
+    const SizedBox(height: 16),
   ]);
 }
 
-class SearchPage extends StatefulWidget { const SearchPage({super.key}); @override State<SearchPage> createState() => _SP(); }
+class SearchPage extends StatefulWidget { final String? initial; const SearchPage({super.key, this.initial}); @override State<SearchPage> createState() => _SP(); }
 class _SP extends State<SearchPage> {
   final ctl = TextEditingController();
   List songs = [], hist = []; bool busy = false;
-  @override void initState() { super.initState(); loadHist(); }
+  @override void initState() { super.initState(); loadHist(); if (widget.initial != null) WidgetsBinding.instance.addPostFrameCallback((_) => go(widget.initial!)); }
   void loadHist() => getJ('/history/search').then((x) { if (x is List && mounted) setState(() => hist = x); }).catchError((_) {});
   Future<void> go(String t) async {
     t = t.trim(); if (t.isEmpty) return;
@@ -397,20 +523,37 @@ class MiniPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext c) => ValueListenableBuilder<Map?>(valueListenable: now, builder: (ctx, s, __) {
     if (s == null) return const SizedBox.shrink();
-    return Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: GestureDetector(
+    final col = EvelynColors.of(ctx);
+    return Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 6), child: GestureDetector(
       onTap: () => Navigator.push(ctx, fade(const FullPlayer())),
-      child: Glass(blur: 30, radius: 22, pad: const EdgeInsets.all(8), child: Row(children: [
-        coverBox(s['thumbnail'], 44),
-        const SizedBox(width: 10),
-        Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${s['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-          Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: sub, fontSize: 12)),
-        ])),
-        StreamBuilder<bool>(stream: player.playingStream, builder: (_, sn) => IconButton(
-          icon: Icon(sn.data == true ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30),
-          onPressed: () => sn.data == true ? player.pause() : player.play())),
-        IconButton(icon: const Icon(Icons.skip_next_rounded, size: 28), onPressed: nextSong),
-      ]))));
+      child: ClipRRect(borderRadius: BorderRadius.circular(EvelynTheme.rCard),
+        child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: Container(
+            color: col.fg.withOpacity(0.12),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(8, 8, 4, 6), child: Row(children: [
+                coverBox(s['thumbnail'], 42),
+                const SizedBox(width: 10),
+                Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${s['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: col.sub, fontSize: 12)),
+                ])),
+                StreamBuilder<bool>(stream: player.playingStream, builder: (_, sn) => GestureDetector(
+                  onTap: () => sn.data == true ? player.pause() : player.play(),
+                  child: Container(width: 38, height: 38,
+                    decoration: const BoxDecoration(color: EvelynTheme.accent, shape: BoxShape.circle),
+                    child: Icon(sn.data == true ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      size: 24, color: EvelynTheme.onAccent)))),
+                IconButton(icon: const Icon(Icons.skip_next_rounded, size: 28), onPressed: nextSong),
+              ])),
+              StreamBuilder<Duration>(stream: player.positionStream, builder: (_, ps) =>
+                StreamBuilder<Duration?>(stream: player.durationStream, builder: (_, ds) {
+                  final d = (ds.data ?? Duration.zero).inMilliseconds;
+                  final v = d > 0 ? ((ps.data ?? Duration.zero).inMilliseconds / d).clamp(0.0, 1.0) : 0.0;
+                  return LinearProgressIndicator(value: v, minHeight: 2,
+                    color: EvelynTheme.accent, backgroundColor: col.fg.withOpacity(0.10));
+                })),
+            ]))))));
   });
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
 import 'main.dart';
 import 'playlists.dart';
 import 'theme.dart';
@@ -31,28 +32,44 @@ class FullPlayer extends StatelessWidget {
                 boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 40, offset: Offset(0, 18))]),
               child: coverBox(s['thumbnail'], side, radius: 28))),
             const SizedBox(height: 32),
-            Text('${s['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: serif(27, w: FontWeight.w800)),
+            Text('${s['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: k.sub, fontSize: 15)),
+            Row(children: [
+              Expanded(child: Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: k.sub, fontSize: 15))),
+              ValueListenableBuilder<Set<String>>(
+                valueListenable: likedIds,
+                builder: (_, ids, __) {
+                  final on = ids.contains('${s['id']}');
+                  return IconButton(
+                    icon: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      size: 28, color: on ? EvelynTheme.accent : k.sub),
+                    onPressed: () => toggleLike(Map.from(s)));
+                }),
+            ]),
             const SizedBox(height: 20),
             const SeekBar(),
             const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              IconButton(iconSize: 34, icon: const Icon(Icons.replay_10_rounded), onPressed: () {
-                final p = player.position - const Duration(seconds: 10);
-                player.seek(p.isNegative ? Duration.zero : p);
-              }),
-              const SizedBox(width: 12),
-              StreamBuilder<bool>(stream: player.playingStream, builder: (_, sn) => Container(
-                decoration: BoxDecoration(color: k.fg, shape: BoxShape.circle),
-                child: IconButton(iconSize: 44, color: k.bg,
-                  icon: Icon(sn.data == true ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                  onPressed: () => sn.data == true ? player.pause() : player.play()))),
-              const SizedBox(width: 12),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              ValueListenableBuilder<bool>(valueListenable: shuffleOn, builder: (_, on, __) => IconButton(
+                iconSize: 26, icon: Icon(Icons.shuffle_rounded, color: on ? EvelynTheme.accent : k.sub),
+                onPressed: () => setShuffle(!on))),
+              IconButton(iconSize: 38, icon: const Icon(Icons.skip_previous_rounded),
+                onPressed: () => player.seek(Duration.zero)),
+              StreamBuilder<bool>(stream: player.playingStream, builder: (_, sn) => GestureDetector(
+                onTap: () => sn.data == true ? player.pause() : player.play(),
+                child: Container(width: 68, height: 68,
+                  decoration: const BoxDecoration(color: EvelynTheme.accent, shape: BoxShape.circle),
+                  child: Icon(sn.data == true ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    size: 40, color: EvelynTheme.onAccent)))),
               ValueListenableBuilder<List<Map>>(valueListenable: queue, builder: (_, q, __) => IconButton(
-                iconSize: 36, icon: const Icon(Icons.skip_next_rounded),
-                onPressed: q.isEmpty ? null : nextSong)),
+                iconSize: 38, icon: const Icon(Icons.skip_next_rounded),
+                onPressed: nextSong)),
+              ValueListenableBuilder<Rep>(valueListenable: repeatMode, builder: (_, m, __) => IconButton(
+                iconSize: 26,
+                icon: Icon(m == Rep.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                  color: m == Rep.off ? k.sub : EvelynTheme.accent),
+                onPressed: cycleRepeat)),
             ]),
             ValueListenableBuilder<List<Map>>(valueListenable: queue, builder: (_, q, __) => Padding(
               padding: const EdgeInsets.only(top: 16, bottom: 16),
@@ -79,11 +96,14 @@ class _SB extends State<SeekBar> {
         final max = total.inMilliseconds.toDouble();
         final val = (drag ?? pos.inMilliseconds.toDouble()).clamp(0.0, max > 0 ? max : 1.0);
         return Column(children: [
-          Slider(
-            activeColor: k.fg, inactiveColor: k.fg.withOpacity(0.15),
+          SliderTheme(data: SliderTheme.of(c).copyWith(trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12)),
+            child: Slider(
+            activeColor: EvelynTheme.accent, inactiveColor: k.fg.withOpacity(0.15),
             min: 0, max: max > 0 ? max : 1.0, value: val,
             onChanged: max > 0 ? (v) => setState(() => drag = v) : null,
-            onChangeEnd: (v) { player.seek(Duration(milliseconds: v.toInt())); setState(() => drag = null); }),
+            onChangeEnd: (v) { player.seek(Duration(milliseconds: v.toInt())); setState(() => drag = null); })),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Text(mmss(Duration(milliseconds: val.toInt())), style: TextStyle(color: k.sub, fontSize: 12)),

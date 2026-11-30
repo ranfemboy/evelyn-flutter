@@ -76,6 +76,67 @@ class Wave(c: Context) : View(c) {
     }
 }
 
+class OutIcon(c: Context) : View(c) {
+    var kind = 0   // 0 speaker, 1 headphone, 2 bluetooth
+    private val d = c.resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; alpha = 170; style = Paint.Style.STROKE
+        strokeWidth = 1.6f * d; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val cup = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; alpha = 170; style = Paint.Style.STROKE
+        strokeWidth = 3.6f * d; strokeCap = Paint.Cap.ROUND }
+    private val am = c.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    private val cb = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(x: Array<out android.media.AudioDeviceInfo>?) { refresh() }
+        override fun onAudioDevicesRemoved(x: Array<out android.media.AudioDeviceInfo>?) { refresh() }
+    }
+    fun refresh() {
+        var k = 0
+        try {
+            for (x in am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)) {
+                when (x.type) {
+                    7, 8, 26, 27 -> k = 2
+                    3, 4, 22, 11 -> if (k == 0) k = 1
+                }
+            }
+        } catch (_: Exception) {}
+        kind = k; postInvalidate()
+    }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow(); refresh()
+        try { am.registerAudioDeviceCallback(cb, null) } catch (_: Exception) {}
+    }
+    override fun onDetachedFromWindow() {
+        try { am.unregisterAudioDeviceCallback(cb) } catch (_: Exception) {}
+        super.onDetachedFromWindow()
+    }
+    override fun onDraw(cv: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        when (kind) {
+            1 -> {
+                cv.drawArc(android.graphics.RectF(w * 0.2f, h * 0.12f, w * 0.8f, h * 0.9f), 180f, 180f, false, p)
+                cv.drawLine(w * 0.2f, h * 0.51f, w * 0.2f, h * 0.6f, p)
+                cv.drawLine(w * 0.8f, h * 0.51f, w * 0.8f, h * 0.6f, p)
+                cv.drawLine(w * 0.2f, h * 0.62f, w * 0.2f, h * 0.88f, cup)
+                cv.drawLine(w * 0.8f, h * 0.62f, w * 0.8f, h * 0.88f, cup)
+            }
+            2 -> {
+                val q = android.graphics.Path()
+                q.moveTo(w * 0.3f, h * 0.3f); q.lineTo(w * 0.7f, h * 0.7f); q.lineTo(w * 0.5f, h * 0.9f)
+                q.lineTo(w * 0.5f, h * 0.1f); q.lineTo(w * 0.7f, h * 0.3f); q.lineTo(w * 0.3f, h * 0.7f)
+                cv.drawPath(q, p)
+            }
+            else -> {
+                val q = android.graphics.Path()
+                q.moveTo(w * 0.1f, h * 0.4f); q.lineTo(w * 0.3f, h * 0.4f); q.lineTo(w * 0.55f, h * 0.2f)
+                q.lineTo(w * 0.55f, h * 0.8f); q.lineTo(w * 0.3f, h * 0.6f); q.lineTo(w * 0.1f, h * 0.6f); q.close()
+                cv.drawPath(q, p)
+                cv.drawArc(android.graphics.RectF(w * 0.4f, h * 0.3f, w * 0.9f, h * 0.7f), -50f, 100f, false, p)
+            }
+        }
+    }
+}
+
 class Ring(c: Context) : View(c) {
     private val d = c.resources.displayMetrics.density
     private val tr = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.argb(60, 255, 255, 255); strokeWidth = 2.5f * d }
@@ -301,6 +362,7 @@ object Island {
             format24Hour = "HH:mm"; format12Hour = "HH:mm"; textSize = 12f
             setTextColor(white65); layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         })
+        top.addView(OutIcon(c).apply { layoutParams = LinearLayout.LayoutParams(dpi(16), dpi(16)).apply { marginEnd = dpi(8) } })
         top.addView(logo(c, dpi(16)))
         val mid = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(-1, dpi(52)).apply { topMargin = dpi(4) } }
@@ -348,7 +410,7 @@ object Island {
                     main.removeCallbacks(collapse); go(ss, IslandCfg.PRESS_ISLAND); kick() }
                 MotionEvent.ACTION_MOVE -> {
                     if (!moved && hypot(e.rawX - sx, e.rawY - sy) > dp(8)) moved = true
-                    if (moved) { p.x = ox + (e.rawX - sx).toInt(); p.y = max(0, oy + (e.rawY - sy).toInt())
+                    if (moved) { 
                         try { wm?.updateViewLayout(g, p) } catch (_: Exception) {} }
                 }
                 MotionEvent.ACTION_UP -> { go(ss, 1f); if (!moved) setState(if (state == 0) 1 else if (state == 1) 2 else 1)

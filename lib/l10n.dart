@@ -28,6 +28,7 @@ class S {
       'version': 'Versi', 'privacy': 'Kebijakan Privasi', 'terms': 'Syarat Penggunaan', 'logout': 'Keluar',
       'playlists': 'Playlist', 'pl_count': '{n} playlist', 'songs_n': '{n} lagu',
       'no_playlists': 'Belum ada playlist. Ketuk + untuk membuat, atau impor dari YouTube Music / Spotify.',
+      'liked': 'Disukai', 'liked_empty': 'Belum ada lagu disukai. Ketuk ikon hati di lagu mana pun.',
       'new_playlist': 'Playlist baru', 'cancel': 'Batal', 'save': 'Simpan',
       'play_next': 'Putar berikutnya', 'queued': 'Masuk antrean', 'added_to': 'Ditambahkan ke {n}',
       'play_all': 'Putar semua',
@@ -48,6 +49,8 @@ class S {
       'imp_missing': '{n} lagu tidak ditemukan', 'imp_show': 'Lihat daftar', 'imp_hide': 'Sembunyikan',
       'imp_nolist': 'Daftar tidak tersedia.', 'imp_noconn': 'Tidak bisa terhubung', 'imp_fail': 'Gagal',
       'imp_r_nf': 'tidak ditemukan', 'imp_r_save': 'gagal disimpan', 'imp_r_err': 'error saat mencari',
+      'p_name': 'Nama tampilan', 'p_saved': 'Tersimpan', 'st_playlists': 'Playlist', 'st_songs': 'Lagu', 'p_photo_s': 'Foto', 'p_banner_s': 'Banner',
+      'imp_open': 'Buka playlist', 'imp_ok': 'Playlist "{n}" siap diputar',
       'by_owner': 'oleh {n}', 'pl_missing': 'Playlist tidak ditemukan',
     },
     'en': {
@@ -67,6 +70,7 @@ class S {
       'version': 'Version', 'privacy': 'Privacy Policy', 'terms': 'Terms of Service', 'logout': 'Log out',
       'playlists': 'Playlists', 'pl_count': '{n} playlists', 'songs_n': '{n} songs',
       'no_playlists': 'No playlists yet. Tap + to create one, or import from YouTube Music / Spotify.',
+      'liked': 'Liked', 'liked_empty': 'No liked songs yet. Tap the heart on any song.',
       'new_playlist': 'New playlist', 'cancel': 'Cancel', 'save': 'Save',
       'play_next': 'Play next', 'queued': 'Added to queue', 'added_to': 'Added to {n}',
       'play_all': 'Play all',
@@ -87,6 +91,8 @@ class S {
       'imp_missing': '{n} songs not found', 'imp_show': 'Show list', 'imp_hide': 'Hide',
       'imp_nolist': 'List not available.', 'imp_noconn': "Can't connect", 'imp_fail': 'Failed',
       'imp_r_nf': 'not found', 'imp_r_save': 'could not be saved', 'imp_r_err': 'error while searching',
+      'p_name': 'Display name', 'p_saved': 'Saved', 'st_playlists': 'Playlists', 'st_songs': 'Songs', 'p_photo_s': 'Photo', 'p_banner_s': 'Banner',
+      'imp_open': 'Open playlist', 'imp_ok': 'Playlist "{n}" is ready',
       'by_owner': 'by {n}', 'pl_missing': 'Playlist not found',
     },
   };

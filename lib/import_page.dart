@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'main.dart';
+import 'playlists.dart';
 import 'theme.dart';
 import 'l10n.dart';
 
@@ -14,7 +15,7 @@ class _IP extends State<ImportPage> {
   final ctl = TextEditingController();
   String? err, name, state, pid;
   int total = 0, done = 0, cached = 0, missing = 0, fails = 0;
-  bool busy = false, showMiss = false, loadingMiss = false;
+  bool busy = false, showMiss = false, loadingMiss = false, opened = false;
   List<Map> missList = [];
   Timer? t;
 
@@ -22,11 +23,23 @@ class _IP extends State<ImportPage> {
 
   int _n(dynamic v) => v is num ? v.toInt() : 0;
 
+  void toast(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(m, style: const TextStyle(color: EvelynTheme.onAccent, fontWeight: FontWeight.w700)),
+    backgroundColor: EvelynTheme.accent, behavior: SnackBarBehavior.floating,
+    shape: const StadiumBorder(), duration: const Duration(seconds: 2)));
+
+  void openPl() {
+    final id = pid;
+    if (id == null || !mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+      builder: (_) => PlaylistDetail({'id': id, 'name': name ?? ''})));
+  }
+
   Future<void> start() async {
     final url = ctl.text.trim();
     if (url.isEmpty) return;
     t?.cancel();
-    setState(() { busy = true; err = null; name = null; state = 'matching'; pid = null;
+    setState(() { busy = true; err = null; name = null; state = 'matching'; pid = null; opened = false;
       done = 0; cached = 0; missing = 0; fails = 0; showMiss = false; missList = []; });
     try {
       final r = await http.post(Uri.parse('$apiUrl/import'), headers: hdr, body: jsonEncode({'url': url}));
@@ -54,7 +67,15 @@ class _IP extends State<ImportPage> {
       final st = '${j['state']}';
       setState(() { done = _n(j['done']); cached = _n(j['cached']); total = _n(j['total']);
         missing = _n(j['missing']); state = st; });
-      if (st == 'done' || st == 'interrupted') { t?.cancel(); setState(() => busy = false); }
+      if (st == 'done' || st == 'interrupted') {
+        t?.cancel();
+        setState(() => busy = false);
+        if (st == 'done' && !opened) {
+          opened = true;
+          toast(context.t('imp_ok').replaceAll('{n}', name ?? ''));
+          if (missing == 0) Future.delayed(const Duration(milliseconds: 900), openPl);
+        }
+      }
     } catch (_) {
       if (!mounted) return;
       if (++fails >= 3) { t?.cancel(); setState(() { busy = false; err = context.t('imp_noconn'); }); }
@@ -101,6 +122,17 @@ class _IP extends State<ImportPage> {
     _ => r ?? '',
   };
 
+  Widget statusIcon(EvelynColors k) {
+    if (state == 'done') {
+      return const Icon(Icons.check_circle_rounded, key: ValueKey('ok'), color: EvelynTheme.accent, size: 22);
+    }
+    if (state == 'interrupted') {
+      return Icon(Icons.info_outline_rounded, key: const ValueKey('int'), color: k.sub, size: 22);
+    }
+    return const SizedBox(key: ValueKey('run'), width: 20, height: 20,
+      child: CircularProgressIndicator(strokeWidth: 2.2, color: EvelynTheme.accent));
+  }
+
   @override
   Widget build(BuildContext c) {
     final k = EvelynColors.of(c);
@@ -116,28 +148,47 @@ class _IP extends State<ImportPage> {
           const SizedBox(height: 8),
           Text(c.t('imp_hint'), style: TextStyle(color: k.sub, height: 1.4)),
           const SizedBox(height: 18),
-          Glass(radius: 16, pad: const EdgeInsets.symmetric(horizontal: 14),
+          Glass(radius: EvelynTheme.rCard, pad: const EdgeInsets.symmetric(horizontal: 14),
             child: TextField(controller: ctl, enabled: !busy, keyboardType: TextInputType.url,
               decoration: const InputDecoration(border: InputBorder.none, hintText: 'https://...'))),
           const SizedBox(height: 14),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: k.fg, foregroundColor: k.bg,
+          SizedBox(width: double.infinity, child: FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: EvelynTheme.accent,
+              foregroundColor: EvelynTheme.onAccent,
+              disabledBackgroundColor: EvelynTheme.accent.withOpacity(0.35),
+              disabledForegroundColor: EvelynTheme.onAccent.withOpacity(0.6),
               padding: const EdgeInsets.symmetric(vertical: 16), shape: const StadiumBorder()),
-            onPressed: busy ? null : start, child: Text(c.t('imp_btn'))),
+            onPressed: busy ? null : start,
+            child: Text(c.t('imp_btn'), style: const TextStyle(fontWeight: FontWeight.w800)))),
           if (err != null) Padding(padding: const EdgeInsets.only(top: 14),
             child: Text(err!, style: const TextStyle(color: Colors.redAccent))),
           if (state != null) Padding(padding: const EdgeInsets.only(top: 24), child: Glass(
-            radius: 18, pad: const EdgeInsets.all(16), child: Column(
+            radius: EvelynTheme.rCard, pad: const EdgeInsets.all(16), child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 12),
-                LinearProgressIndicator(value: pct, minHeight: 6, borderRadius: BorderRadius.circular(6),
-                  color: k.fg, backgroundColor: k.fg.withOpacity(0.12)),
+                Row(children: [
+                  Expanded(child: Text(name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                  const SizedBox(width: 10),
+                  AnimatedSwitcher(duration: EvelynTheme.fast, switchInCurve: EvelynTheme.ios,
+                    child: statusIcon(k)),
+                ]),
+                const SizedBox(height: 14),
+                TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0, end: pct.clamp(0.0, 1.0)),
+                  duration: const Duration(milliseconds: 600), curve: EvelynTheme.ios,
+                  builder: (_, v, __) => ClipRRect(borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(value: v, minHeight: 4,
+                      color: EvelynTheme.accent, backgroundColor: k.fg.withOpacity(0.12)))),
                 const SizedBox(height: 12),
                 Text(label(c), style: TextStyle(color: k.sub, height: 1.4)),
               ]))),
+          if (ended && pid != null) Padding(padding: const EdgeInsets.only(top: 12),
+            child: SizedBox(width: double.infinity, child: OutlinedButton(
+              style: OutlinedButton.styleFrom(foregroundColor: k.fg, shape: const StadiumBorder(),
+                side: BorderSide(color: k.glassBorder), padding: const EdgeInsets.symmetric(vertical: 14)),
+              onPressed: openPl, child: Text(c.t('imp_open'))))),
           if (ended && missing > 0) Padding(padding: const EdgeInsets.only(top: 12), child: Glass(
-            radius: 18, pad: const EdgeInsets.all(16), child: Column(
+            radius: EvelynTheme.rCard, pad: const EdgeInsets.all(16), child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Icon(Icons.search_off_rounded, color: k.sub), const SizedBox(width: 12),

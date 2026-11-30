@@ -116,14 +116,14 @@ Future<void> songSheet(BuildContext c, Map s) async {
 }
 
 class SongTile extends StatelessWidget {
-  final Map s; final VoidCallback? onRemove;
-  const SongTile(this.s, {super.key, this.onRemove});
+  final Map s; final VoidCallback? onRemove, onPlay;
+  const SongTile(this.s, {super.key, this.onRemove, this.onPlay});
   @override
   Widget build(BuildContext c) {
     final k = EvelynColors.of(c);
     final tile = ListTile(
       contentPadding: EdgeInsets.zero,
-      onTap: () => playSong(s),
+      onTap: onPlay ?? () => playSong(s),
       onLongPress: () => songSheet(c, s),
       leading: coverBox(s['thumbnail'], 52),
       title: Text('${s['title']}', maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -132,6 +132,16 @@ class SongTile extends StatelessWidget {
         style: TextStyle(color: k.sub)),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(fmt(s['duration']), style: TextStyle(color: k.sub, fontSize: 12)),
+        if (onRemove == null) ValueListenableBuilder<Set<String>>(
+          valueListenable: likedIds,
+          builder: (_, ids, __) {
+            final on = ids.contains('${s['id']}');
+            return IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                size: 22, color: on ? EvelynTheme.accent : k.sub),
+              onPressed: () => toggleLike(s));
+          }),
         IconButton(
           icon: Icon(onRemove != null ? Icons.close : Icons.more_vert, color: k.fg),
           onPressed: onRemove ?? () => songSheet(c, s)),
@@ -154,7 +164,29 @@ class PlaylistsPage extends StatefulWidget {
 }
 class _PP extends State<PlaylistsPage> {
   List items = [];
-  @override void initState() { super.initState(); load(); }
+  bool showLiked = false;
+  List liked = [];
+  Future<void> loadLikedList() async {
+    try {
+      final x = await getJ('/liked');
+      if (x is List && mounted) setState(() => liked = x);
+    } catch (_) {}
+  }
+  Widget chip(BuildContext c, String label, bool on, VoidCallback f) {
+    final k = EvelynColors.of(c);
+    return Padding(padding: const EdgeInsets.only(right: 8), child: GestureDetector(
+      behavior: HitTestBehavior.opaque, onTap: f,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+        decoration: BoxDecoration(
+          color: on ? EvelynTheme.accent : k.fg.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(999)),
+        child: Text(label, style: TextStyle(
+          fontWeight: FontWeight.w600, fontSize: 14,
+          color: on ? EvelynTheme.onAccent : k.fg)))));
+  }
+  @override void initState() { super.initState(); load(); loadLikedList(); }
   Future<void> load() async {
     try {
       final x = await getJ('/playlists');
@@ -188,9 +220,17 @@ class _PP extends State<PlaylistsPage> {
           }),
           circleBtn(Icons.add_rounded, create),
         ])),
-      if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 32),
+      Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [
+        chip(c, c.t('playlists'), !showLiked, () => setState(() => showLiked = false)),
+        chip(c, c.t('liked'), showLiked, () { setState(() => showLiked = true); loadLikedList(); }),
+      ])),
+      if (!showLiked && items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 32),
         child: Text(c.t('no_playlists'), textAlign: TextAlign.center, style: TextStyle(color: k.sub, height: 1.5))),
-      GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+      if (showLiked && liked.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Text(c.t('liked_empty'), textAlign: TextAlign.center, style: TextStyle(color: k.sub, height: 1.5))),
+      if (showLiked) for (final s in liked) SongTile(Map.from(s),
+        onPlay: () => playContext(liked.map((e) => Map.from(e)).toList(), start: liked.indexOf(s))),
+      if (!showLiked) GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
         crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.74,
         children: [for (final p in items) GestureDetector(
           key: ValueKey('${p['id']}-${p['count']}-${p['cover']}'),
@@ -290,19 +330,23 @@ class _PD extends State<PlaylistDetail> {
           const SizedBox(height: 4),
           Text(c.t('songs_n').replaceAll('{n}', '${songs.length}'), style: TextStyle(color: k.sub, fontSize: 13)),
           const SizedBox(height: 16),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: k.fg, foregroundColor: k.bg,
-              padding: const EdgeInsets.symmetric(vertical: 14), shape: const StadiumBorder()),
-            onPressed: songs.isEmpty ? null : () {
-              final l = songs.map((e) => Map.from(e)).toList();
-              queue.value = l.skip(1).toList();
-              playSong(l.first);
-            },
-            icon: const Icon(Icons.play_arrow_rounded), label: Text(c.t('play_all'))),
+          Row(children: [
+            ValueListenableBuilder<bool>(valueListenable: shuffleOn, builder: (_, on, __) => IconButton(
+              iconSize: 28, icon: Icon(Icons.shuffle_rounded, color: on ? EvelynTheme.accent : k.sub),
+              onPressed: () => setShuffle(!on))),
+            const Spacer(),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: EvelynTheme.accent, foregroundColor: EvelynTheme.onAccent,
+                padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14), shape: const StadiumBorder()),
+              onPressed: songs.isEmpty ? null : () => playContext(songs.map((e) => Map.from(e)).toList()),
+              icon: const Icon(Icons.play_arrow_rounded), label: Text(c.t('play_all'))),
+          ]),
           const SizedBox(height: 10),
           if (songs.isEmpty) Padding(padding: const EdgeInsets.all(16),
             child: Text(c.t('empty_pl'), style: TextStyle(color: k.sub))),
-          for (final s in songs) SongTile(Map.from(s), onRemove: () async {
+          for (final s in songs) SongTile(Map.from(s),
+            onPlay: () => playContext(songs.map((e) => Map.from(e)).toList(), start: songs.indexOf(s)),
+            onRemove: () async {
             await http.delete(Uri.parse('$apiUrl/playlists/$id/songs/${s['id']}'), headers: hdr);
             load();
           }),

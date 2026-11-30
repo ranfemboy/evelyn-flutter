@@ -8,7 +8,7 @@ class EvelynColors extends ThemeExtension<EvelynColors> {
     required this.glassA, required this.glassB, required this.glassBorder});
 
   static const night = EvelynColors(
-    bg: Color(0xFF000000), fg: Colors.white, sub: Color(0xFF9A9A9A),
+    bg: Color(0xFF121212), fg: Colors.white, sub: Color(0xFF9A9A9A),
     glassA: Color(0x24FFFFFF), glassB: Color(0x0AFFFFFF), glassBorder: Color(0x2EFFFFFF));
   static const day = EvelynColors(
     bg: Color(0xFFF4F4F2), fg: Color(0xFF0A0A0A), sub: Color(0xFF6B6B6B),
@@ -33,17 +33,27 @@ class EvelynColors extends ThemeExtension<EvelynColors> {
 }
 
 class EvelynTheme {
+  // Aksen utama EVELYN (pengganti hijau Spotify)
+  static const Color accent = Color(0xFFFFA481);
+  static const Color onAccent = Color(0xFF1A0B05);
+  // Radius konsisten
+  static const double rCard = 14, rPill = 999, rSheet = 22;
+  // Kurva animasi ala iOS
+  static const Curve ios = Curves.easeOutCubic;
+  static const Curve spring = Curves.elasticOut;
+  static const Duration fast = Duration(milliseconds: 220);
+
   // Kalau terasa patah-patah di HP, turunkan ke 0.6 atau 0.4 (1.0 = blur penuh).
   static const double blurScale = 1.0;
 
   static final ThemeData dark = ThemeData.dark(useMaterial3: true).copyWith(
     scaffoldBackgroundColor: EvelynColors.night.bg,
-    colorScheme: const ColorScheme.dark(primary: Colors.white),
+    colorScheme: const ColorScheme.dark(primary: Color(0xFFFFA481), onPrimary: Color(0xFF1A0B05)),
     extensions: const [EvelynColors.night]);
 
   static final ThemeData light = ThemeData.light(useMaterial3: true).copyWith(
     scaffoldBackgroundColor: EvelynColors.day.bg,
-    colorScheme: const ColorScheme.light(primary: Colors.black),
+    colorScheme: const ColorScheme.light(primary: Color(0xFFE8744A), onPrimary: Colors.white),
     extensions: const [EvelynColors.day]);
 }
 
@@ -75,4 +85,4 @@ class ThemeCtl {
 }
 
 TextStyle serif(double size, {FontWeight w = FontWeight.w700, double? ls, Color? color}) =>
-  TextStyle(fontFamily: 'serif', fontSize: size, fontWeight: w, letterSpacing: ls, color: color, height: 1.15);
+  TextStyle(fontSize: size, fontWeight: w, letterSpacing: ls, color: color, height: 1.15);
