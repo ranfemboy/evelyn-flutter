@@ -360,7 +360,7 @@ class GlassNav extends StatelessWidget {
                   fontSize: 10, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500,
                   color: i == index ? EvelynTheme.accent : col.sub)),
               ])))]));
-        })));
+        }))));
   }
 }
 
