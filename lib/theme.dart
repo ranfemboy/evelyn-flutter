@@ -34,8 +34,8 @@ class EvelynColors extends ThemeExtension<EvelynColors> {
 
 class EvelynTheme {
   // Aksen utama EVELYN (pengganti hijau Spotify)
-  static const Color accent = Color(0xFFFFA481);
-  static const Color onAccent = Color(0xFF1A0B05);
+  static const Color accent = Color(0xFFFFFFFF);
+  static const Color onAccent = Color(0xFF000000);
   // Radius konsisten
   static const double rCard = 14, rPill = 999, rSheet = 22;
   // Kurva animasi ala iOS
@@ -51,7 +51,7 @@ class EvelynTheme {
   // Satu material kaca untuk nav, mini player, kartu, sheet
   static BoxDecoration glassDeco(EvelynColors col, double radius) => BoxDecoration(
     gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [col.fg.withOpacity(0.16), col.fg.withOpacity(0.06)]),
+      colors: [col.fg.withOpacity((0.16 * 1.4 * (1 - ThemePrefs.glassClear.value)).clamp(0.0, 1.0).toDouble()), col.fg.withOpacity((0.06 * 1.4 * (1 - ThemePrefs.glassClear.value)).clamp(0.0, 1.0).toDouble())]),
     border: Border.all(color: col.fg.withOpacity(0.16), width: 0.7),
     borderRadius: BorderRadius.circular(radius));
 
@@ -60,12 +60,12 @@ class EvelynTheme {
 
   static final ThemeData dark = ThemeData.dark(useMaterial3: true).copyWith(
     scaffoldBackgroundColor: EvelynColors.night.bg,
-    colorScheme: const ColorScheme.dark(primary: Color(0xFFFFA481), onPrimary: Color(0xFF1A0B05)),
+    colorScheme: const ColorScheme.dark(primary: Color(0xFFFFFFFF), onPrimary: Color(0xFF000000)),
     extensions: const [EvelynColors.night]);
 
   static final ThemeData light = ThemeData.light(useMaterial3: true).copyWith(
     scaffoldBackgroundColor: EvelynColors.day.bg,
-    colorScheme: const ColorScheme.light(primary: Color(0xFFE8744A), onPrimary: Colors.white),
+    colorScheme: const ColorScheme.light(primary: Color(0xFF0A0A0A), onPrimary: Colors.white),
     extensions: const [EvelynColors.day]);
 }
 
@@ -103,21 +103,18 @@ class ThemePrefs {
   static final template = ValueNotifier<String>('mono');
   static final bgPath = ValueNotifier<String?>(null);
   static final dim = ValueNotifier<double>(0.55);
+  static final glassClear = ValueNotifier<double>(0.7);
+  static final glassBlur = ValueNotifier<double>(14.0);
 
   // [aksen, atas, bawah]
   static const Map<String, List<Color>> templates = {
     'mono': [Color(0xFFFFFFFF), Color(0xFF1C1C1C), Color(0xFF000000)],
-    'sunset': [Color(0xFFFFA481), Color(0xFF3A1E14), Color(0xFF000000)],
-    'ocean': [Color(0xFF6FB7FF), Color(0xFF10263D), Color(0xFF000000)],
-    'mint': [Color(0xFF7FE0B5), Color(0xFF0F2E24), Color(0xFF000000)],
-    'violet': [Color(0xFFB69CFF), Color(0xFF241A3D), Color(0xFF000000)],
   };
   static const Map<String, String> names = {
     'mono': 'Hitam putih', 'sunset': 'Senja', 'ocean': 'Laut', 'mint': 'Mint', 'violet': 'Ungu',
   };
   static const List<Color> swatches = [
-    Color(0xFFFFFFFF), Color(0xFFFFA481), Color(0xFF6FB7FF), Color(0xFF7FE0B5),
-    Color(0xFFB69CFF), Color(0xFFFF7A9C), Color(0xFFFFD36B),
+    Color(0xFFFFFFFF),
   ];
   static List<Color> get tpl => templates[template.value] ?? templates['mono']!;
 
@@ -130,11 +127,14 @@ class ThemePrefs {
       final t = await _s.read(key: 'tp_tpl');
       if (t != null && templates.containsKey(t)) template.value = t;
       final a = await _s.read(key: 'tp_acc');
-      if (a != null) accent.value = Color(int.parse(a));
-      else accent.value = tpl[0];
-      accentOn.value = (await _s.read(key: 'tp_on')) == '1';
+      accent.value = tpl[0];
+      accentOn.value = false;
       final p = await _s.read(key: 'tp_bg');
       bgPath.value = (p == null || p.isEmpty) ? null : p;
+      final gc = await _s.read(key: 'tp_clr');
+      if (gc != null) glassClear.value = (double.tryParse(gc) ?? 0.7).clamp(0.0, 1.0).toDouble();
+      final gb = await _s.read(key: 'tp_blr');
+      if (gb != null) glassBlur.value = (double.tryParse(gb) ?? 14.0).clamp(0.0, 40.0).toDouble();
       final d = await _s.read(key: 'tp_dim');
       if (d != null) dim.value = (double.tryParse(d) ?? 0.55).clamp(0.2, 0.9).toDouble();
     } catch (_) {}
@@ -161,6 +161,16 @@ class ThemePrefs {
   static Future<void> setBg(String? p) async {
     bgPath.value = p;
     await _w('tp_bg', p ?? '');
+  }
+
+  static Future<void> setGlassClear(double v) async {
+    glassClear.value = v.clamp(0.0, 1.0).toDouble();
+    await _w('tp_clr', glassClear.value.toString());
+  }
+
+  static Future<void> setGlassBlur(double v) async {
+    glassBlur.value = v.clamp(0.0, 40.0).toDouble();
+    await _w('tp_blr', glassBlur.value.toString());
   }
 
   static Future<void> setDim(double v) async {

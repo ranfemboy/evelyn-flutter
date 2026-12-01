@@ -78,7 +78,7 @@ class _FP extends State<FullPlayer> {
                 return _pill(on ? Icons.favorite_rounded : Icons.favorite_border_rounded, () => toggleLike(Map.from(s)), on: on);
               }),
               const SizedBox(width: 10),
-              _pill(Icons.queue_music_rounded, () => Navigator.push(c, MaterialPageRoute(builder: (_) => const QueuePage()))),
+              _pill(Icons.queue_music_rounded, () => openPage(c, c.t('queue'), const QueuePage())),
               const SizedBox(width: 10),
               _pill(Icons.lyrics_rounded, () => Navigator.push(c, MaterialPageRoute(builder: (_) => const LyricsPage()))),
               const SizedBox(width: 10),

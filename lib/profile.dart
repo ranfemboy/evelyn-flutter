@@ -59,10 +59,10 @@ class _PF extends State<ProfilePage> {
     load();
   }
 
-  Widget badge(IconData i) => Container(
+  Widget badge(IconData i) => Builder(builder: (c) => Container(
     padding: const EdgeInsets.all(7),
-    decoration: const BoxDecoration(color: EvelynTheme.accent, shape: BoxShape.circle),
-    child: Icon(i, size: 15, color: EvelynTheme.onAccent));
+    decoration: BoxDecoration(color: EvelynColors.of(c).fg, shape: BoxShape.circle),
+    child: Icon(i, size: 15, color: EvelynColors.of(c).bg)));
 
   Widget stat(EvelynColors k, String v, String label) => Expanded(child: Glass(
     radius: EvelynTheme.rCard, pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -83,7 +83,7 @@ class _PF extends State<ProfilePage> {
     final banner = u?['banner_url'], avatar = u?['avatar_url'];
     return ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
       if (up) Padding(padding: const EdgeInsets.only(bottom: 6),
-        child: LinearProgressIndicator(minHeight: 3, color: EvelynTheme.accent,
+        child: LinearProgressIndicator(minHeight: 3, color: k.fg,
           backgroundColor: k.fg.withOpacity(0.1)))
       else const SizedBox(height: 9),
       LayoutBuilder(builder: (_, cs) {
@@ -122,8 +122,8 @@ class _PF extends State<ProfilePage> {
       ]),
       const SizedBox(height: 20),
       SizedBox(width: double.infinity, child: FilledButton.icon(
-        style: FilledButton.styleFrom(backgroundColor: EvelynTheme.accent,
-          foregroundColor: EvelynTheme.onAccent, shape: const StadiumBorder(),
+        style: FilledButton.styleFrom(backgroundColor: EvelynColors.of(c).fg,
+          foregroundColor: EvelynColors.of(c).bg, shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(vertical: 15)),
         onPressed: rename, icon: const Icon(Icons.edit_rounded, size: 18),
         label: Text(c.t('p_rename'), style: const TextStyle(fontWeight: FontWeight.w800)))),

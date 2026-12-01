@@ -30,7 +30,12 @@ class MainActivity : AudioServiceActivity() {
                         Uri.parse("package:" + packageName)))
                     result.success(true)
                 }
+                "glass" -> {
+                    Island.setGlass((call.argument<Number>("clear")?.toFloat()) ?: 0.7f)
+                    result.success(true)
+                }
                 "show" -> {
+                    Island.setGlass((call.argument<Number>("clear")?.toFloat()) ?: 0.7f)
                     Island.show(applicationContext, call.argument<String>("title") ?: "",
                         call.argument<String>("artist") ?: "", call.argument<String>("thumb"),
                         call.argument<Boolean>("playing") ?: false,

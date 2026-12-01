@@ -24,8 +24,8 @@ class _IP extends State<ImportPage> {
   int _n(dynamic v) => v is num ? v.toInt() : 0;
 
   void toast(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content: Text(m, style: const TextStyle(color: EvelynTheme.onAccent, fontWeight: FontWeight.w700)),
-    backgroundColor: EvelynTheme.accent, behavior: SnackBarBehavior.floating,
+    content: Text(m, style: TextStyle(color: EvelynColors.of(context).bg, fontWeight: FontWeight.w700)),
+    backgroundColor: EvelynColors.of(context).fg, behavior: SnackBarBehavior.floating,
     shape: const StadiumBorder(), duration: const Duration(seconds: 2)));
 
   void openPl() {
@@ -124,13 +124,13 @@ class _IP extends State<ImportPage> {
 
   Widget statusIcon(EvelynColors k) {
     if (state == 'done') {
-      return const Icon(Icons.check_circle_rounded, key: ValueKey('ok'), color: EvelynTheme.accent, size: 22);
+      return Icon(Icons.check_circle_rounded, key: const ValueKey('ok'), color: k.fg, size: 22);
     }
     if (state == 'interrupted') {
       return Icon(Icons.info_outline_rounded, key: const ValueKey('int'), color: k.sub, size: 22);
     }
-    return const SizedBox(key: ValueKey('run'), width: 20, height: 20,
-      child: CircularProgressIndicator(strokeWidth: 2.2, color: EvelynTheme.accent));
+    return SizedBox(key: const ValueKey('run'), width: 20, height: 20,
+      child: CircularProgressIndicator(strokeWidth: 2.2, color: k.fg));
   }
 
   @override
@@ -153,10 +153,10 @@ class _IP extends State<ImportPage> {
               decoration: const InputDecoration(border: InputBorder.none, hintText: 'https://...'))),
           const SizedBox(height: 14),
           SizedBox(width: double.infinity, child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: EvelynTheme.accent,
-              foregroundColor: EvelynTheme.onAccent,
-              disabledBackgroundColor: EvelynTheme.accent.withOpacity(0.35),
-              disabledForegroundColor: EvelynTheme.onAccent.withOpacity(0.6),
+            style: FilledButton.styleFrom(backgroundColor: EvelynColors.of(c).fg,
+              foregroundColor: EvelynColors.of(c).bg,
+              disabledBackgroundColor: EvelynColors.of(c).fg.withOpacity(0.35),
+              disabledForegroundColor: EvelynColors.of(c).bg.withOpacity(0.6),
               padding: const EdgeInsets.symmetric(vertical: 16), shape: const StadiumBorder()),
             onPressed: busy ? null : start,
             child: Text(c.t('imp_btn'), style: const TextStyle(fontWeight: FontWeight.w800)))),
@@ -178,7 +178,7 @@ class _IP extends State<ImportPage> {
                   duration: const Duration(milliseconds: 600), curve: EvelynTheme.ios,
                   builder: (_, v, __) => ClipRRect(borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(value: v, minHeight: 4,
-                      color: EvelynTheme.accent, backgroundColor: k.fg.withOpacity(0.12)))),
+                      color: k.fg, backgroundColor: k.fg.withOpacity(0.12)))),
                 const SizedBox(height: 12),
                 Text(label(c), style: TextStyle(color: k.sub, height: 1.4)),
               ]))),

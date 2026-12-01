@@ -84,7 +84,7 @@ Future<void> songSheet(BuildContext c, Map s) async {
   try { final x = await getJ('/playlists'); if (x is List) pls = x; } catch (_) {}
   if (!c.mounted) return;
   final k = EvelynColors.of(c);
-  showModalBottomSheet(context: c, backgroundColor: k.bg.withOpacity(0.96),
+  showModalBottomSheet(context: c, backgroundColor: k.bg.withOpacity((0.6 + 0.36 * (1 - ThemePrefs.glassClear.value)).clamp(0.0, 1.0).toDouble()),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (d) => SafeArea(child: ListView(shrinkWrap: true, children: [
       ListTile(leading: Icon(Icons.queue_music, color: k.fg),
@@ -121,7 +121,7 @@ class SongTile extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final k = EvelynColors.of(c);
-    final tile = ListTile(
+    final tile0 = ListTile(
       contentPadding: EdgeInsets.zero,
       onTap: onPlay ?? () => playSong(s),
       onLongPress: () => songSheet(c, s),
@@ -139,13 +139,14 @@ class SongTile extends StatelessWidget {
             return IconButton(
               visualDensity: VisualDensity.compact,
               icon: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                size: 22, color: on ? EvelynTheme.accent : k.sub),
+                size: 22, color: on ? k.fg : k.sub),
               onPressed: () => toggleLike(s));
           }),
         IconButton(
           icon: Icon(onRemove != null ? Icons.close : Icons.more_vert, color: k.fg),
           onPressed: onRemove ?? () => songSheet(c, s)),
       ]));
+    final tile = Padding(padding: const EdgeInsets.only(bottom: 8), child: Glass(radius: 16, blur: 14, pad: const EdgeInsets.symmetric(horizontal: 10), child: tile0));
     if (onRemove != null) return tile;
     return Dismissible(
       key: ValueKey('sw-${s['id']}'),
@@ -180,11 +181,11 @@ class _PP extends State<PlaylistsPage> {
         duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
         decoration: BoxDecoration(
-          color: on ? EvelynTheme.accent : k.fg.withOpacity(0.08),
+          color: on ? k.fg : k.fg.withOpacity(0.08),
           borderRadius: BorderRadius.circular(999)),
         child: Text(label, style: TextStyle(
           fontWeight: FontWeight.w600, fontSize: 14,
-          color: on ? EvelynTheme.onAccent : k.fg)))));
+          color: on ? k.bg : k.fg)))));
   }
   @override void initState() { super.initState(); load(); loadLikedList(); }
   Future<void> load() async {
@@ -332,11 +333,11 @@ class _PD extends State<PlaylistDetail> {
           const SizedBox(height: 16),
           Row(children: [
             ValueListenableBuilder<bool>(valueListenable: shuffleOn, builder: (_, on, __) => IconButton(
-              iconSize: 28, icon: Icon(Icons.shuffle_rounded, color: on ? EvelynTheme.accent : k.sub),
+              iconSize: 28, icon: Icon(Icons.shuffle_rounded, color: on ? k.fg : k.sub),
               onPressed: () => setShuffle(!on))),
             const Spacer(),
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: EvelynTheme.accent, foregroundColor: EvelynTheme.onAccent,
+              style: FilledButton.styleFrom(backgroundColor: k.fg, foregroundColor: k.bg,
                 padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14), shape: const StadiumBorder()),
               onPressed: songs.isEmpty ? null : () => playContext(songs.map((e) => Map.from(e)).toList()),
               icon: const Icon(Icons.play_arrow_rounded), label: Text(c.t('play_all'))),

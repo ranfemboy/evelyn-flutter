@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'main.dart';
+import 'theme.dart';
 
 class _Obs with WidgetsBindingObserver {
   @override
@@ -41,6 +42,8 @@ class Island {
       if (a == 'prev') { prevSong(); }
     });
     now.addListener(sync);
+    ThemePrefs.glassClear.addListener(pushGlass);
+    ThemePrefs.glassBlur.addListener(pushGlass);
     player.playingStream.listen((_) => sync());
     player.durationStream.listen((_) => sync());
     player.positionDiscontinuityStream.listen((_) => sync());
@@ -53,10 +56,15 @@ class Island {
       await ch.invokeMethod('show', {
         'title': '${s['title'] ?? ''}', 'artist': '${s['artist'] ?? ''}',
         'thumb': s['thumbnail'], 'playing': player.playing,
+        'clear': ThemePrefs.glassClear.value, 'blur': ThemePrefs.glassBlur.value,
         'pos': player.position.inMilliseconds,
         'dur': player.duration?.inMilliseconds ?? 0,
       });
     } catch (_) {}
+  }
+
+  static Future<void> pushGlass() async {
+    try { await ch.invokeMethod('glass', {'clear': ThemePrefs.glassClear.value, 'blur': ThemePrefs.glassBlur.value}); } catch (_) {}
   }
 
   static Future<void> hide() async {

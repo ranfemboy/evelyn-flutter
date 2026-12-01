@@ -41,6 +41,7 @@ object IslandCfg {
     const val BOUNCE = 0.05f
     const val PRESS_ISLAND = 1.04f; const val PRESS_BTN = 0.94f
     val ACCENT = Color.WHITE
+    @Volatile var clear = 0.7f
 }
 
 class Spring(var x: Float) {
@@ -187,7 +188,9 @@ class Glass(c: Context) : FrameLayout(c) {
         rect.set(0f, 0f, w, h)
         path.reset(); path.addRoundRect(rect, radius, radius, Path.Direction.CW)
         cv.save(); cv.clipPath(path)
-        fill.color = Color.argb(IslandCfg.TINT_ALPHA, 0, 0, 0)
+        val gk = ((1f - IslandCfg.clear) * 1.4f / 0.42f)
+        fill.color = Color.argb((IslandCfg.TINT_ALPHA * gk).toInt().coerceIn(0, 255), 0, 0, 0)
+        sheen.alpha = (255f * gk).toInt().coerceIn(0, 255)
         cv.drawRect(rect, fill); cv.drawRect(rect, sheen)
         super.dispatchDraw(cv)
         if (shine < 1f) {
@@ -216,6 +219,7 @@ class Glass(c: Context) : FrameLayout(c) {
 object Island {
     var channel: MethodChannel? = null
     var reduce = false
+    fun setGlass(c: Float) { IslandCfg.clear = c.coerceIn(0f, 1f); main.post { glass?.invalidate() } }
     private val main = Handler(Looper.getMainLooper())
     private var appCtx: Context? = null
     private var wm: WindowManager? = null

@@ -37,35 +37,47 @@ class _LP extends State<LyricsPage> {
   List<_L> lines = [];
   String? plain;
   int cur = -1;
+  String? sid;
   List<GlobalKey> keys = [];
   StreamSubscription<Duration>? sub;
 
   @override
   void initState() {
     super.initState();
+    now.addListener(_onSong);
     _load();
     sub = player.positionStream.listen(_onPos);
   }
 
   @override
   void dispose() {
+    now.removeListener(_onSong);
     sub?.cancel();
     super.dispose();
   }
 
+  void _onSong() {
+    final s = now.value;
+    final id = s == null ? null : '${s['id']}';
+    if (id == sid || !mounted) return;
+    setState(() { loading = true; lines = []; keys = []; plain = null; cur = -1; });
+    _load();
+  }
+
   void _onPos(Duration p) {
-    if (lines.isEmpty) return;
+    if (lines.isEmpty || !mounted) return;
     var idx = -1;
     for (var i = 0; i < lines.length; i++) {
-      if (lines[i].t <= p) idx = i; else break;
+      if (lines[i].t <= p) { idx = i; } else { break; }
     }
     if (idx == cur) return;
     setState(() => cur = idx);
-    if (idx < 0 || idx >= keys.length) return;
+    if (idx < 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || idx >= keys.length) return;
       final ctx = keys[idx].currentContext;
       if (ctx != null) {
-        Scrollable.ensureVisible(ctx, alignment: 0.4,
+        Scrollable.ensureVisible(ctx, alignment: 0.5,
           duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
       }
     });
@@ -73,8 +85,10 @@ class _LP extends State<LyricsPage> {
 
   Future<void> _load() async {
     final s = now.value;
+    final id = s == null ? null : '${s['id']}';
+    sid = id;
     if (s == null) {
-      setState(() => loading = false);
+      if (mounted) setState(() => loading = false);
       return;
     }
     try {
@@ -85,58 +99,69 @@ class _LP extends State<LyricsPage> {
       };
       if (s['duration'] != null) qp['duration'] = '${s['duration']}';
       final x = await getJ('/music/lyrics?${Uri(queryParameters: qp).query}');
-      if (x is Map && mounted) {
+      if (!mounted || sid != id) return;
+      if (x is Map) {
         final syn = x['synced'];
+        final l = (syn is String && syn.isNotEmpty) ? parseLrc(syn) : <_L>[];
         setState(() {
-          if (syn is String && syn.isNotEmpty) {
-            lines = parseLrc(syn);
-            keys = List.generate(lines.length, (_) => GlobalKey());
-          }
-          if (lines.isEmpty && x['plain'] is String) plain = x['plain'] as String;
+          lines = l;
+          keys = List.generate(l.length, (_) => GlobalKey());
+          if (l.isEmpty && x['plain'] is String) plain = x['plain'] as String;
         });
       }
     } catch (_) {}
-    if (mounted) setState(() => loading = false);
+    if (mounted && sid == id) setState(() => loading = false);
+  }
+
+  Widget _body() {
+    if (loading) {
+      return const Center(child: CircularProgressIndicator(color: Colors.white));
+    }
+    if (lines.isNotEmpty) {
+      return LayoutBuilder(builder: (_, bc) {
+        final pad = bc.maxHeight * 0.45;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(24, pad, 24, pad),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < lines.length; i++)
+              Padding(
+                key: keys[i],
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 250),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.25,
+                    color: i == cur ? Colors.white : Colors.white38),
+                  child: Text(lines[i].s.isEmpty ? '...' : lines[i].s))),
+          ]));
+      });
+    }
+    if (plain != null) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+        child: Text(plain!, textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 20, height: 1.6, color: Colors.white70)));
+    }
+    return const Center(child: Text('Lirik tidak ditemukan', style: TextStyle(color: Colors.white70)));
   }
 
   @override
   Widget build(BuildContext c) {
     final s = now.value;
-    Widget body;
-    if (loading) {
-      body = const Center(child: CircularProgressIndicator(color: Colors.white));
-    } else if (lines.isNotEmpty) {
-      body = SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 120, 24, 220),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (var i = 0; i < lines.length; i++)
-            Padding(
-              key: keys[i],
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 250),
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.25,
-                  color: i == cur ? Colors.white : Colors.white38),
-                child: Text(lines[i].s.isEmpty ? '...' : lines[i].s))),
-        ]));
-    } else if (plain != null) {
-      body = SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 90, 24, 120),
-        child: Text(plain!, style: const TextStyle(fontSize: 20, height: 1.5, color: Colors.white70)));
-    } else {
-      body = const Center(child: Text('Lirik tidak ditemukan', style: TextStyle(color: Colors.white70)));
-    }
-    return Scaffold(backgroundColor: Colors.black, body: Stack(children: [
-      Positioned.fill(child: body),
-      SafeArea(child: Container(
-        color: Colors.black.withOpacity(0.7),
+    return Scaffold(backgroundColor: Colors.black, body: SafeArea(child: Column(children: [
+      Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 16, 8),
         child: Row(children: [
           IconButton(icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32, color: Colors.white),
             onPressed: () => Navigator.pop(c)),
-          Expanded(child: Text('${s?['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white))),
-        ]))),
-    ]));
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${s?['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+            Text('${s?['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, color: Colors.white60)),
+          ])),
+        ])),
+      Expanded(child: _body()),
+    ])));
   }
 }

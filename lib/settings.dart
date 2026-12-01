@@ -157,30 +157,16 @@ class _ST extends State<SettingsPage> {
         decoration: BoxDecoration(color: k.fg.withOpacity(on ? 0.22 : 0.08), borderRadius: BorderRadius.circular(18)),
         child: Text(t, style: TextStyle(color: k.fg, fontSize: 13))));
     return AnimatedBuilder(
-      animation: Listenable.merge([ThemePrefs.template, ThemePrefs.accent, ThemePrefs.accentOn, ThemePrefs.bgPath, ThemePrefs.dim]),
+      animation: Listenable.merge([ThemePrefs.bgPath, ThemePrefs.dim, ThemePrefs.glassClear, ThemePrefs.glassBlur]),
       builder: (_, __) => Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Template', style: lbl),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final id in ThemePrefs.templates.keys)
-            chip(ThemePrefs.names[id] ?? id, () => ThemePrefs.setTemplate(id), on: ThemePrefs.template.value == id),
-        ]),
-        const SizedBox(height: 16),
-        Text('Warna aksen', style: lbl),
-        const SizedBox(height: 8),
-        Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final col in ThemePrefs.swatches)
-            GestureDetector(
-              onTap: () => ThemePrefs.setAccent(col),
-              child: Container(width: 30, height: 30,
-                decoration: BoxDecoration(color: col, shape: BoxShape.circle,
-                  border: Border.all(color: k.fg, width: ThemePrefs.accent.value.value == col.value ? 2.5 : 0.5)))),
-        ]),
-        const SizedBox(height: 4),
-        Row(children: [
-          Expanded(child: Text('Pakai aksen di nav', style: TextStyle(color: k.fg))),
-          Switch(value: ThemePrefs.accentOn.value, onChanged: (v) => ThemePrefs.setAccentOn(v)),
-        ]),
+        Text(c.t('glass_clear'), style: lbl),
+        Slider(value: ThemePrefs.glassClear.value, min: 0.0, max: 1.0,
+          activeColor: k.fg, inactiveColor: k.fg.withOpacity(0.2),
+          onChanged: (v) => ThemePrefs.setGlassClear(v)),
+        Text(c.t('glass_blur'), style: lbl),
+        Slider(value: ThemePrefs.glassBlur.value, min: 0.0, max: 40.0,
+          activeColor: k.fg, inactiveColor: k.fg.withOpacity(0.2),
+          onChanged: (v) => ThemePrefs.setGlassBlur(v)),
         const SizedBox(height: 8),
         Text('Latar', style: lbl),
         const SizedBox(height: 8),

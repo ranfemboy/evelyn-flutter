@@ -13,6 +13,7 @@ class S {
   static const Map<String, Map<String, String>> _m = {
     'id': {
       'nav_home': 'Home', 'nav_playlist': 'Playlist', 'nav_settings': 'Pengaturan',
+      'glass_clear': 'Bening', 'glass_blur': 'Blur',
       'g_pagi': 'Selamat pagi', 'g_siang': 'Selamat siang', 'g_sore': 'Selamat sore', 'g_malam': 'Selamat malam',
       'search': 'Cari', 'queue': 'Antrean', 'recent': 'Terakhir diputar',
       'search_hint': 'Lagu, artis...',
@@ -55,6 +56,7 @@ class S {
     },
     'en': {
       'nav_home': 'Home', 'nav_playlist': 'Playlist', 'nav_settings': 'Settings',
+      'glass_clear': 'Clear', 'glass_blur': 'Blur',
       'g_pagi': 'Good morning', 'g_siang': 'Good afternoon', 'g_sore': 'Good evening', 'g_malam': 'Good evening',
       'search': 'Search', 'queue': 'Queue', 'recent': 'Recently played',
       'search_hint': 'Songs, artists...',

@@ -15,10 +15,10 @@ Widget followBtn(bool on, VoidCallback onTap) => on
   ? OutlinedButton(onPressed: onTap,
       style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
       child: const Text('Mengikuti'))
-  : FilledButton(onPressed: onTap,
-      style: FilledButton.styleFrom(backgroundColor: EvelynTheme.accent,
-        foregroundColor: EvelynTheme.onAccent, shape: const StadiumBorder()),
-      child: const Text('Ikuti'));
+  : Builder(builder: (c) => FilledButton(onPressed: onTap,
+      style: FilledButton.styleFrom(backgroundColor: EvelynColors.of(c).fg,
+        foregroundColor: EvelynColors.of(c).bg, shape: const StadiumBorder()),
+      child: const Text('Ikuti')));
 
 class SocialPage extends StatefulWidget {
   const SocialPage({super.key});
@@ -233,8 +233,8 @@ class _PubPlaylistState extends State<PubPlaylist> {
         if (i == 0) {
           return Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: EvelynTheme.accent,
-                foregroundColor: EvelynTheme.onAccent, shape: const StadiumBorder()),
+              style: FilledButton.styleFrom(backgroundColor: k.fg,
+                foregroundColor: k.bg, shape: const StadiumBorder()),
               onPressed: songs.isEmpty ? null : () => playContext(songs),
               icon: const Icon(Icons.play_arrow_rounded), label: const Text('Putar')),
             const SizedBox(width: 12),

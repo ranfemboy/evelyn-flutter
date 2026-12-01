@@ -131,7 +131,7 @@ Future<void> _vibe() async {
     final x = await getJ('/music/related/${c['id']}?q=$q');
     if (x is List && x.isNotEmpty) {
       final seen = {...history.map((e) => '${e['id']}'), '${c['id']}'};
-      final l = <Map>[for (final e in x) if (e is Map && !seen.contains('${e['id']}')) Map.from(e)];
+      final l = <Map>[for (final e in x) if (e is Map && e['title'] != null && !seen.contains('${e['id']}')) Map.from(e)];
       if (l.isNotEmpty) {
         final first = l.removeAt(0);
         queue.value = l;
@@ -219,14 +219,22 @@ class Glass extends StatelessWidget {
   final Widget child; final EdgeInsets pad; final double blur, radius;
   const Glass({super.key, required this.child, this.pad = const EdgeInsets.all(12), this.blur = 25, this.radius = 18});
   @override
-  Widget build(BuildContext c) => ClipRRect(
-    borderRadius: BorderRadius.circular(radius),
-    child: BackdropFilter(filter: ImageFilter.blur(sigmaX: blur * EvelynTheme.blurScale, sigmaY: blur * EvelynTheme.blurScale),
-      child: Container(padding: pad, decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [EvelynColors.of(c).glassA, EvelynColors.of(c).glassB]),
-        border: Border.all(color: EvelynColors.of(c).glassBorder, width: 0.6),
-        borderRadius: BorderRadius.circular(radius)), child: child)));
+  Widget build(BuildContext c) => AnimatedBuilder(
+    animation: Listenable.merge([ThemePrefs.glassClear, ThemePrefs.glassBlur]),
+    builder: (ctx, _) {
+      final col = EvelynColors.of(ctx);
+      final m = 1.4 * (1 - ThemePrefs.glassClear.value);
+      final raw = ThemePrefs.glassBlur.value * (blur / 25) * EvelynTheme.blurScale;
+      final sg = raw < 0.1 ? 0.1 : raw;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(filter: ImageFilter.blur(sigmaX: sg, sigmaY: sg),
+          child: Container(padding: pad, decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [for (final g in [col.glassA, col.glassB]) g.withOpacity((g.opacity * m).clamp(0.0, 1.0).toDouble())]),
+            border: Border.all(color: col.glassBorder, width: 0.6),
+            borderRadius: BorderRadius.circular(radius)), child: child)));
+    });
 }
 
 class Backdrop extends StatelessWidget {
@@ -410,15 +418,15 @@ class GlassNav extends StatefulWidget {
   @override State<GlassNav> createState() => _GN();
 }
 class _GN extends State<GlassNav> {
-  int prev = 0;
   double? dragX;
+  bool press = false;
   int lastAt = -1;
-  double bx = 0;
+  final _lis = Listenable.merge([ThemePrefs.glassClear, ThemePrefs.glassBlur]);
+  void _rb() { if (mounted) setState(() {}); }
   @override
-  void didUpdateWidget(covariant GlassNav old) {
-    super.didUpdateWidget(old);
-    if (old.index != widget.index) prev = old.index;
-  }
+  void initState() { super.initState(); _lis.addListener(_rb); }
+  @override
+  void dispose() { _lis.removeListener(_rb); super.dispose(); }
   void pick(int i) {
     if (i == widget.index) return;
     HapticFeedback.selectionClick();
@@ -427,137 +435,129 @@ class _GN extends State<GlassNav> {
   @override
   Widget build(BuildContext c) {
     final col = EvelynColors.of(c);
+    final fg = col.fg;
     final items = GlassNav.items;
-    final on = EvelynTheme.navActive(col.fg);
-    final off = col.fg.withOpacity(0.55);
-    final right = widget.index >= prev;
+    final on = EvelynTheme.navActive(fg);
+    final off = fg.withOpacity(0.6);
     final still = MediaQuery.of(c).disableAnimations;
-    final frac = widget.compact ? 0.62 : 1.0;
-    final pillW = (MediaQuery.of(c).size.width - 36) * frac;
-    final inner = pillW - 10;
-    final bw = inner / items.length;
-    final ph = widget.compact ? 50.0 : 58.0;
-    final bl = 5 + (bx - bw / 2).clamp(0.0, inner - bw).toDouble() - 8;
-    final bi = (bx / bw).floor().clamp(0, items.length - 1).toInt();
-    Widget lip() => Positioned(top: 4, left: 18, right: 18, height: 5,
-      child: DecoratedBox(decoration: BoxDecoration(color: col.fg.withOpacity(0.35), borderRadius: BorderRadius.circular(3))));
-    final bubble = Positioned(left: bl, top: -7, width: bw + 16, height: ph + 24,
-      child: IgnorePointer(child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(end: dragX != null ? 1.0 : 0.0),
-        duration: still ? Duration.zero : const Duration(milliseconds: 360),
-        curve: Curves.easeOutBack,
-        builder: (_, t, child) => Opacity(opacity: t.clamp(0.0, 1.0).toDouble(),
-          child: Transform.scale(scale: 0.7 + 0.3 * t, child: child)),
-        child: Container(
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(30),
-            boxShadow: [BoxShadow(color: col.fg.withOpacity(0.22), blurRadius: 16)]),
-          child: ClipRRect(borderRadius: BorderRadius.circular(30),
-            child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: Container(
-                decoration: BoxDecoration(color: col.fg.withOpacity(0.14),
-                  border: Border.all(color: col.fg.withOpacity(0.5), width: 1),
-                  borderRadius: BorderRadius.circular(30)),
-                child: Stack(children: [
-                  Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(items[bi].$2, size: 30, color: on),
-                    const SizedBox(height: 2),
-                    Text(c.t('nav_${items[bi].$3.toLowerCase()}'), style: TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.w700, color: on)),
-                  ])),
-                  lip(),
-                  Positioned(bottom: 4, left: 18, right: 18, height: 5,
-                    child: DecoratedBox(decoration: BoxDecoration(color: col.fg.withOpacity(0.35), borderRadius: BorderRadius.circular(3)))),
-                ]))))))));
+    final maxW = MediaQuery.of(c).size.width - 44;
+    final pillW = (maxW > 380 ? 380.0 : maxW) * (widget.compact ? 0.62 : 1.0);
+    final h = widget.compact ? 56.0 : 68.0;
+    final tint = (0.2 * (1 - ThemePrefs.glassClear.value)).clamp(0.0, 1.0).toDouble();
+    final sg = ThemePrefs.glassBlur.value + 0.1;
+    final big = press || dragX != null;
+    final r = BorderRadius.circular(h / 2);
     return Center(child: AnimatedContainer(
       duration: still ? Duration.zero : const Duration(milliseconds: 420),
       curve: _lead,
-      width: pillW,
+      width: pillW, height: h,
       margin: const EdgeInsets.fromLTRB(0, 0, 0, 10),
-      child: Stack(clipBehavior: Clip.none, children: [ClipRRect(
-        borderRadius: BorderRadius.circular(34),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-          child: Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(color: col.fg.withOpacity(0.05),
-              border: Border.all(color: col.fg.withOpacity(0.14), width: 0.7),
-              borderRadius: BorderRadius.circular(EvelynTheme.rNav)),
-            child: SizedBox(height: widget.compact ? 50 : 58, child: LayoutBuilder(builder: (_, cs) {
-              final w = cs.maxWidth / items.length;
-              int at(double x) => (x / w).floor().clamp(0, items.length - 1).toInt();
-              final dragging = dragX != null;
-              final shown = dragging ? at(dragX!) : widget.index;
-              final l = widget.index * w, r = (widget.index + 1) * w;
-              Widget capsule(double left, double width) => Positioned(
-                left: left, width: width, top: 0, bottom: 0,
-                child: Container(decoration: BoxDecoration(
-                  color: col.fg.withOpacity(0.18),
-                  border: Border.all(color: col.fg.withOpacity(0.24), width: 0.6),
-                  borderRadius: BorderRadius.circular(28))));
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => pick(at(d.localPosition.dx)),
-                onHorizontalDragStart: (d) {
-                  lastAt = at(d.localPosition.dx);
-                  setState(() { dragX = d.localPosition.dx; bx = dragX!; });
-                },
-                onHorizontalDragUpdate: (d) {
-                  final x = d.localPosition.dx.clamp(0.0, cs.maxWidth).toDouble();
-                  final k = at(x);
-                  if (k != lastAt) { lastAt = k; HapticFeedback.selectionClick(); }
-                  setState(() { dragX = x; bx = x; });
-                },
-                onHorizontalDragEnd: (_) {
-                  final k = at(dragX ?? 0);
-                  setState(() => dragX = null);
-                  pick(k);
-                },
-                onHorizontalDragCancel: () => setState(() => dragX = null),
-                onLongPressStart: (d) {
-                  lastAt = at(d.localPosition.dx);
-                  HapticFeedback.mediumImpact();
-                  setState(() { dragX = d.localPosition.dx; bx = dragX!; });
-                },
-                onLongPressMoveUpdate: (d) {
-                  final x = d.localPosition.dx.clamp(0.0, cs.maxWidth).toDouble();
-                  final k = at(x);
-                  if (k != lastAt) { lastAt = k; HapticFeedback.selectionClick(); }
-                  setState(() { dragX = x; bx = x; });
-                },
-                onLongPressEnd: (_) {
-                  final k = at(dragX ?? 0);
-                  setState(() => dragX = null);
-                  pick(k);
-                },
-                onLongPressCancel: () => setState(() => dragX = null),
-                child: Stack(children: [
-                  Positioned.fill(child: dragging
-                    ? Stack(children: [capsule((dragX! - w / 2).clamp(0.0, cs.maxWidth - w).toDouble(), w)])
-                    : TweenAnimationBuilder<double>(
-                        tween: Tween<double>(end: l),
-                        duration: Duration(milliseconds: right ? 520 : 260),
-                        curve: right ? Curves.easeOutCubic : _lead,
-                        builder: (_, lv, __) => TweenAnimationBuilder<double>(
-                          tween: Tween<double>(end: r),
-                          duration: Duration(milliseconds: right ? 260 : 520),
-                          curve: right ? _lead : Curves.easeOutCubic,
-                          builder: (_, rv, __) => Stack(children: [
-                            capsule(lv, (rv - lv).clamp(20.0, double.infinity).toDouble()),
-                          ])))),
-                  Row(children: [for (var i = 0; i < items.length; i++) Expanded(child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center, children: [
-                      AnimatedScale(scale: i == shown ? 1.14 : 1.0,
-                        duration: const Duration(milliseconds: 320), curve: Curves.easeOutBack,
-                        child: Icon(i == shown ? items[i].$2 : items[i].$1, size: 25,
-                          color: i == shown ? on : off)),
-                      if (!widget.compact) const SizedBox(height: 2),
-                      if (!widget.compact) Text(c.t('nav_${items[i].$3.toLowerCase()}'), style: TextStyle(
-                        fontSize: 10, fontWeight: i == shown ? FontWeight.w700 : FontWeight.w500,
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned.fill(child: DecoratedBox(
+          decoration: BoxDecoration(borderRadius: r,
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 24, offset: const Offset(0, 10))]),
+          child: ClipRRect(borderRadius: r,
+            child: BackdropFilter(filter: ImageFilter.blur(sigmaX: sg, sigmaY: sg),
+              child: Stack(children: [
+                Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
+                  borderRadius: r,
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.55, 1.0],
+                    colors: [
+                      fg.withOpacity((tint + 0.05).clamp(0.0, 1.0).toDouble()),
+                      fg.withOpacity(tint),
+                      fg.withOpacity((tint - 0.02).clamp(0.0, 1.0).toDouble())]),
+                  border: Border.all(color: fg.withOpacity(0.16), width: 0.7)))),
+                Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(
+                  borderRadius: r,
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    stops: const [0.0, 0.28, 0.72, 1.0],
+                    colors: [fg.withOpacity(0.2), fg.withOpacity(0.0), fg.withOpacity(0.0), fg.withOpacity(0.1)]))))),
+                Positioned(top: 0, left: h / 2, right: h / 2, height: 1,
+                  child: DecoratedBox(decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [fg.withOpacity(0.0), fg.withOpacity(0.55), fg.withOpacity(0.0)])))),
+              ]))))),
+        Padding(padding: const EdgeInsets.all(6), child: LayoutBuilder(builder: (_, cs) {
+          final w = cs.maxWidth / items.length;
+          int at(double x) => (x / w).floor().clamp(0, items.length - 1).toInt();
+          final dragging = dragX != null;
+          final shown = dragging ? at(dragX!) : widget.index;
+          final bl = dragging
+            ? (dragX! - w / 2).clamp(0.0, cs.maxWidth - w).toDouble()
+            : widget.index * w;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setState(() => press = true),
+            onTapCancel: () => setState(() => press = false),
+            onTapUp: (d) { setState(() => press = false); pick(at(d.localPosition.dx)); },
+            onHorizontalDragStart: (d) {
+              lastAt = at(d.localPosition.dx);
+              setState(() => dragX = d.localPosition.dx);
+            },
+            onHorizontalDragUpdate: (d) {
+              final x = d.localPosition.dx.clamp(0.0, cs.maxWidth).toDouble();
+              final k = at(x);
+              if (k != lastAt) { lastAt = k; HapticFeedback.selectionClick(); }
+              setState(() => dragX = x);
+            },
+            onHorizontalDragEnd: (_) {
+              final k = at(dragX ?? 0);
+              setState(() { dragX = null; press = false; });
+              pick(k);
+            },
+            onHorizontalDragCancel: () => setState(() { dragX = null; press = false; }),
+            onLongPressStart: (d) {
+              lastAt = at(d.localPosition.dx);
+              HapticFeedback.mediumImpact();
+              setState(() => dragX = d.localPosition.dx);
+            },
+            onLongPressMoveUpdate: (d) {
+              final x = d.localPosition.dx.clamp(0.0, cs.maxWidth).toDouble();
+              final k = at(x);
+              if (k != lastAt) { lastAt = k; HapticFeedback.selectionClick(); }
+              setState(() => dragX = x);
+            },
+            onLongPressEnd: (_) {
+              final k = at(dragX ?? 0);
+              setState(() { dragX = null; press = false; });
+              pick(k);
+            },
+            onLongPressCancel: () => setState(() { dragX = null; press = false; }),
+            child: Stack(clipBehavior: Clip.none, children: [
+              AnimatedPositioned(
+                duration: (still || dragging) ? Duration.zero : const Duration(milliseconds: 420),
+                curve: _lead,
+                left: bl, top: 0, bottom: 0, width: w,
+                child: IgnorePointer(child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: big ? 1.0 : 0.0),
+                  duration: still ? Duration.zero : const Duration(milliseconds: 220),
+                  curve: Curves.easeOutBack,
+                  builder: (_, t, child) => Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.diagonal3Values(1 + 0.16 * t, 1 + 0.22 * t, 1.0),
+                    child: child),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(h / 2),
+                    child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+                      child: DecoratedBox(decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(h / 2),
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                          colors: [fg.withOpacity(0.26), fg.withOpacity(0.08)]),
+                        border: Border.all(color: fg.withOpacity(0.5), width: 1)))))))),
+              Positioned.fill(child: Row(children: [
+                for (var i = 0; i < items.length; i++) Expanded(child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center, children: [
+                    AnimatedScale(scale: i == shown ? 1.1 : 1.0,
+                      duration: const Duration(milliseconds: 280), curve: Curves.easeOutBack,
+                      child: Icon(i == shown ? items[i].$2 : items[i].$1, size: 24,
                         color: i == shown ? on : off)),
-                    ]))]),
-                ]));
-            }))))),
-        bubble,
+                    if (!widget.compact) const SizedBox(height: 3),
+                    if (!widget.compact) Text(c.t('nav_${items[i].$3.toLowerCase()}'), style: TextStyle(
+                      fontSize: 11, fontWeight: i == shown ? FontWeight.w700 : FontWeight.w600,
+                      color: i == shown ? on : off)),
+                  ])),
+              ])),
+            ]));
+        })),
       ])));
   }
 }
@@ -651,8 +651,8 @@ class _H extends State<HomePage> {
         GestureDetector(
           onTap: () => openPage(c, c.t('search'), const SearchPage()),
           child: Container(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
-            decoration: BoxDecoration(color: EvelynTheme.accent, borderRadius: BorderRadius.circular(EvelynTheme.rPill)),
-            child: const Text('Cari lagu', style: TextStyle(color: EvelynTheme.onAccent, fontWeight: FontWeight.w800)))),
+            decoration: BoxDecoration(color: EvelynColors.of(c).fg, borderRadius: BorderRadius.circular(EvelynTheme.rPill)),
+            child: Text('Cari lagu', style: TextStyle(color: EvelynColors.of(c).bg, fontWeight: FontWeight.w800)))),
       ]));
   }
   @override
@@ -736,7 +736,7 @@ class QueuePage extends StatelessWidget {
   @override
   Widget build(BuildContext c) => ValueListenableBuilder<List<Map>>(valueListenable: queue,
     builder: (_, q, __) => ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-      h1(c.t('queue')),
+      const SizedBox(height: 4),
       if (q.isEmpty) Text(c.t('queue_empty_hint'), style: const TextStyle(color: sub)),
       for (var i = 0; i < q.length; i++) SongTile(q[i], onRemove: () { final n = [...q]..removeAt(i); queue.value = n; }),
     ]));
@@ -745,7 +745,8 @@ class QueuePage extends StatelessWidget {
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({super.key});
   @override
-  Widget build(BuildContext c) => ValueListenableBuilder<Map?>(valueListenable: now, builder: (ctx, s, __) {
+  Widget build(BuildContext c) => AnimatedBuilder(animation: Listenable.merge([now, ThemePrefs.glassClear, ThemePrefs.glassBlur]), builder: (ctx, _) {
+    final s = now.value;
     if (s == null) return const SizedBox.shrink();
     final col = EvelynColors.of(ctx);
     final tint = EvelynTheme.navActive(col.fg);
@@ -756,7 +757,7 @@ class MiniPlayer extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(26),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+            filter: ImageFilter.blur(sigmaX: ThemePrefs.glassBlur.value + 0.1, sigmaY: ThemePrefs.glassBlur.value + 0.1),
             child: Container(
               decoration: EvelynTheme.glassDeco(col, EvelynTheme.rMini),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
