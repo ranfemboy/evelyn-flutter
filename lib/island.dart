@@ -38,7 +38,7 @@ class Island {
       final a = '${c.arguments}';
       if (a == 'toggle') { player.playing ? player.pause() : player.play(); }
       if (a == 'next') { nextSong(); }
-      if (a == 'prev') { player.seek(Duration.zero); }
+      if (a == 'prev') { prevSong(); }
     });
     now.addListener(sync);
     player.playingStream.listen((_) => sync());

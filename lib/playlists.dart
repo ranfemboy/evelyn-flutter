@@ -205,7 +205,7 @@ class _PP extends State<PlaylistsPage> {
   @override
   Widget build(BuildContext c) {
     final k = EvelynColors.of(c);
-    return ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 150), children: [
       Padding(padding: const EdgeInsets.only(top: 18, bottom: 18), child: Row(
         crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

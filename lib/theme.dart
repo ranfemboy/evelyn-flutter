@@ -44,7 +44,7 @@ class EvelynTheme {
   static const Duration fast = Duration(milliseconds: 220);
   // Saklar aksen nav: false = putih (hitam putih), true = aksen FFA481
   static const bool navTint = false;
-  static Color navActive(Color fg) => navTint ? accent : fg;
+  static Color navActive(Color fg) => ThemePrefs.accentOn.value ? ThemePrefs.accent.value : fg;
   // Token bersama
   static const double sp1 = 4, sp2 = 8, sp3 = 12, sp4 = 16, sp5 = 24;
   static const double rNav = 34, rMini = 26, rCover = 12;
@@ -94,6 +94,79 @@ class ThemeCtl {
 
   static String label(ThemeMode m) =>
     m == ThemeMode.dark ? 'Malam' : m == ThemeMode.light ? 'Putih' : 'Ikuti sistem';
+}
+
+class ThemePrefs {
+  static const _s = FlutterSecureStorage();
+  static final accent = ValueNotifier<Color>(EvelynTheme.accent);
+  static final accentOn = ValueNotifier<bool>(false);
+  static final template = ValueNotifier<String>('mono');
+  static final bgPath = ValueNotifier<String?>(null);
+  static final dim = ValueNotifier<double>(0.55);
+
+  // [aksen, atas, bawah]
+  static const Map<String, List<Color>> templates = {
+    'mono': [Color(0xFFFFFFFF), Color(0xFF1C1C1C), Color(0xFF000000)],
+    'sunset': [Color(0xFFFFA481), Color(0xFF3A1E14), Color(0xFF000000)],
+    'ocean': [Color(0xFF6FB7FF), Color(0xFF10263D), Color(0xFF000000)],
+    'mint': [Color(0xFF7FE0B5), Color(0xFF0F2E24), Color(0xFF000000)],
+    'violet': [Color(0xFFB69CFF), Color(0xFF241A3D), Color(0xFF000000)],
+  };
+  static const Map<String, String> names = {
+    'mono': 'Hitam putih', 'sunset': 'Senja', 'ocean': 'Laut', 'mint': 'Mint', 'violet': 'Ungu',
+  };
+  static const List<Color> swatches = [
+    Color(0xFFFFFFFF), Color(0xFFFFA481), Color(0xFF6FB7FF), Color(0xFF7FE0B5),
+    Color(0xFFB69CFF), Color(0xFFFF7A9C), Color(0xFFFFD36B),
+  ];
+  static List<Color> get tpl => templates[template.value] ?? templates['mono']!;
+
+  static Future<void> _w(String k, String v) async {
+    try { await _s.write(key: k, value: v); } catch (_) {}
+  }
+
+  static Future<void> load() async {
+    try {
+      final t = await _s.read(key: 'tp_tpl');
+      if (t != null && templates.containsKey(t)) template.value = t;
+      final a = await _s.read(key: 'tp_acc');
+      if (a != null) accent.value = Color(int.parse(a));
+      else accent.value = tpl[0];
+      accentOn.value = (await _s.read(key: 'tp_on')) == '1';
+      final p = await _s.read(key: 'tp_bg');
+      bgPath.value = (p == null || p.isEmpty) ? null : p;
+      final d = await _s.read(key: 'tp_dim');
+      if (d != null) dim.value = (double.tryParse(d) ?? 0.55).clamp(0.2, 0.9).toDouble();
+    } catch (_) {}
+  }
+
+  static Future<void> setTemplate(String id) async {
+    if (!templates.containsKey(id)) return;
+    template.value = id;
+    accent.value = templates[id]![0];
+    await _w('tp_tpl', id);
+    await _w('tp_acc', accent.value.value.toString());
+  }
+
+  static Future<void> setAccent(Color c) async {
+    accent.value = c;
+    await _w('tp_acc', c.value.toString());
+  }
+
+  static Future<void> setAccentOn(bool v) async {
+    accentOn.value = v;
+    await _w('tp_on', v ? '1' : '0');
+  }
+
+  static Future<void> setBg(String? p) async {
+    bgPath.value = p;
+    await _w('tp_bg', p ?? '');
+  }
+
+  static Future<void> setDim(double v) async {
+    dim.value = v.clamp(0.2, 0.9).toDouble();
+    await _w('tp_dim', dim.value.toString());
+  }
 }
 
 TextStyle serif(double size, {FontWeight w = FontWeight.w700, double? ls, Color? color}) =>

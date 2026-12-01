@@ -5,6 +5,9 @@ import 'island.dart';
 import 'theme.dart';
 import 'l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 class SettingsPage extends StatefulWidget {
   final VoidCallback onLogout;
@@ -125,14 +128,86 @@ class _ST extends State<SettingsPage> {
       (c.t('follow_system'), v == null, () => Lang.set(null)),
     ]));
 
+  Future<void> pickBg() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+      if (x == null) return;
+      final dir = await getApplicationDocumentsDirectory();
+      final dst = '${dir.path}/bg_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await File(x.path).copy(dst);
+      final old = ThemePrefs.bgPath.value;
+      await ThemePrefs.setBg(dst);
+      if (old != null) { try { await File(old).delete(); } catch (_) {} }
+    } catch (_) {}
+  }
+
+  Future<void> clearBg() async {
+    final old = ThemePrefs.bgPath.value;
+    await ThemePrefs.setBg(null);
+    if (old != null) { try { await File(old).delete(); } catch (_) {} }
+  }
+
+  Widget themeBox(BuildContext c) {
+    final k = EvelynColors.of(c);
+    final lbl = TextStyle(color: k.sub, fontSize: 12, fontWeight: FontWeight.w700);
+    Widget chip(String t, VoidCallback f, {bool on = false}) => GestureDetector(
+      onTap: f,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(color: k.fg.withOpacity(on ? 0.22 : 0.08), borderRadius: BorderRadius.circular(18)),
+        child: Text(t, style: TextStyle(color: k.fg, fontSize: 13))));
+    return AnimatedBuilder(
+      animation: Listenable.merge([ThemePrefs.template, ThemePrefs.accent, ThemePrefs.accentOn, ThemePrefs.bgPath, ThemePrefs.dim]),
+      builder: (_, __) => Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Template', style: lbl),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final id in ThemePrefs.templates.keys)
+            chip(ThemePrefs.names[id] ?? id, () => ThemePrefs.setTemplate(id), on: ThemePrefs.template.value == id),
+        ]),
+        const SizedBox(height: 16),
+        Text('Warna aksen', style: lbl),
+        const SizedBox(height: 8),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final col in ThemePrefs.swatches)
+            GestureDetector(
+              onTap: () => ThemePrefs.setAccent(col),
+              child: Container(width: 30, height: 30,
+                decoration: BoxDecoration(color: col, shape: BoxShape.circle,
+                  border: Border.all(color: k.fg, width: ThemePrefs.accent.value.value == col.value ? 2.5 : 0.5)))),
+        ]),
+        const SizedBox(height: 4),
+        Row(children: [
+          Expanded(child: Text('Pakai aksen di nav', style: TextStyle(color: k.fg))),
+          Switch(value: ThemePrefs.accentOn.value, onChanged: (v) => ThemePrefs.setAccentOn(v)),
+        ]),
+        const SizedBox(height: 8),
+        Text('Latar', style: lbl),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          chip('Pilih dari galeri', pickBg),
+          if (ThemePrefs.bgPath.value != null) chip('Hapus latar', clearBg),
+        ]),
+        if (ThemePrefs.bgPath.value != null) ...[
+          const SizedBox(height: 8),
+          Text('Gelap lapisan', style: lbl),
+          Slider(value: ThemePrefs.dim.value, min: 0.2, max: 0.9,
+            activeColor: k.fg, inactiveColor: k.fg.withOpacity(0.2),
+            onChanged: (v) => ThemePrefs.setDim(v)),
+        ],
+      ])));
+  }
+
   @override
   Widget build(BuildContext c) {
     final sub = EvelynColors.of(c).sub;
-    return ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 150), children: [
       h1(c.t('settings')),
       profileCard(c),
       section(c, c.t('s_appearance')),
       group(c, [themeRow(c)]),
+      section(c, 'Tema'),
+      group(c, [themeBox(c)]),
       section(c, c.t('s_language')),
       group(c, [langRow(c)]),
       section(c, c.t('s_player')),

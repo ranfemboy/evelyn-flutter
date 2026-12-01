@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'crop_page.dart';
 import 'main.dart';
 import 'playlists.dart';
 import 'theme.dart';
@@ -35,9 +36,12 @@ class _PF extends State<ProfilePage> {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery,
       maxWidth: kind == 'banner' ? 1600 : 800, imageQuality: 85);
     if (x == null) return;
-    final bytes = await x.readAsBytes();
-    final p = x.path.toLowerCase();
-    final mime = p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+    final raw = await x.readAsBytes();
+    if (!mounted) return;
+    final bytes = await cropImage(context, raw, ratio: kind == 'banner' ? 16 / 9 : 1, outWidth: kind == 'banner' ? 1280 : 640, circle: kind != 'banner');
+    if (bytes == null) return;
+    
+    const mime = 'image/png';
     if (mounted) setState(() => up = true);
     try {
       final r = await http.put(Uri.parse('$apiUrl/me/$kind'),

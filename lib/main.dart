@@ -1,3 +1,4 @@
+import 'dart:io' show File;
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -17,6 +18,7 @@ import 'settings.dart';
 import 'theme.dart';
 import 'l10n.dart';
 import 'deeplink.dart';
+import 'social_page.dart';
 
 const apiUrl = 'https://api.evelynn.biz.id';
 const webClientId = '566999742869-ua2ik829kklo293mfvu123t8h4j7kliv.apps.googleusercontent.com';
@@ -67,7 +69,7 @@ int _fails = 0;
 
 List<Map> _shuf(List<Map> l) { final r = [...l]; r.shuffle(math.Random()); return r; }
 
-Future<void> playSong(Map s) { ctxList = [s]; return _play(s); }
+Future<void> playSong(Map s) { _pushHist(); ctxList = [s]; return _play(s); }
 
 Future<void> _play(Map s) async {
   now.value = s;
@@ -79,6 +81,7 @@ Future<void> _play(Map s) async {
     _fails = 0;
     player.play();
     postJ('/history/play', s);
+    postJ('/me/now', s);
   } catch (_) {
     if (++_fails < 3) { nextSong(); } else { _fails = 0; }
   }
@@ -96,6 +99,7 @@ void playContext(List<Map> songs, {int start = 0}) {
   } else {
     queue.value = songs.sublist(i + 1);
   }
+  _pushHist();
   _play(first);
 }
 
@@ -105,14 +109,38 @@ void nextSong() {
       final l = shuffleOn.value ? _shuf(ctxList) : [...ctxList];
       final s = l.removeAt(0);
       queue.value = l;
+      _pushHist();
       _play(s);
-    }
+    } else { _vibe(); }
     return;
   }
   final q = [...queue.value];
   final s = q.removeAt(0);
   queue.value = q;
+  _pushHist();
   _play(s);
+}
+
+bool _vibing = false;
+Future<void> _vibe() async {
+  final c = now.value;
+  if (c == null || _vibing) return;
+  _vibing = true;
+  try {
+    final q = Uri.encodeComponent('${c['title'] ?? ''} ${c['artist'] ?? ''}');
+    final x = await getJ('/music/related/${c['id']}?q=$q');
+    if (x is List && x.isNotEmpty) {
+      final seen = {...history.map((e) => '${e['id']}'), '${c['id']}'};
+      final l = <Map>[for (final e in x) if (e is Map && !seen.contains('${e['id']}')) Map.from(e)];
+      if (l.isNotEmpty) {
+        final first = l.removeAt(0);
+        queue.value = l;
+        _pushHist();
+        _play(first);
+      }
+    }
+  } catch (_) {}
+  _vibing = false;
 }
 
 void setShuffle(bool v) {
@@ -131,7 +159,29 @@ void cycleRepeat() {
   player.setLoopMode(n == Rep.one ? LoopMode.one : LoopMode.off);
 }
 
-void addNext(Map s) => queue.value = [s, ...queue.value];
+final history = <Map>[];
+
+void _pushHist() {
+  final c = now.value;
+  if (c == null) return;
+  if (history.isNotEmpty && '${history.last['id']}' == '${c['id']}') return;
+  history.add(c);
+  if (history.length > 50) history.removeAt(0);
+}
+
+void prevSong() {
+  if (player.position.inSeconds > 3 || history.isEmpty) { player.seek(Duration.zero); return; }
+  final p = history.removeLast();
+  final c = now.value;
+  if (c != null) queue.value = [c, ...queue.value];
+  _play(p);
+}
+
+void addNext(Map s) {
+  queue.value = [s, ...queue.value];
+  final i = now.value == null ? -1 : ctxList.indexWhere((e) => '${e['id']}' == '${now.value!['id']}');
+  ctxList = i >= 0 ? [...ctxList.sublist(0, i + 1), s, ...ctxList.sublist(i + 1)] : [...ctxList, s];
+}
 
 Route fade(Widget w) => PageRouteBuilder(
   pageBuilder: (_, __, ___) => w,
@@ -147,6 +197,7 @@ Future<void> main() async {
   player.processingStateStream.listen((s) { if (s == ProcessingState.completed) nextSong(); });
   Island.init();
   await ThemeCtl.load();
+  await ThemePrefs.load();
   await Lang.load();
   DeepLink.init();
   runApp(AnimatedBuilder(animation: Listenable.merge([ThemeCtl.mode, Lang.code]),
@@ -181,10 +232,17 @@ class Glass extends StatelessWidget {
 class Backdrop extends StatelessWidget {
   const Backdrop({super.key});
   @override
-  Widget build(BuildContext c) => ValueListenableBuilder<Map?>(valueListenable: now, builder: (_, s, __) {
-    final url = s?['thumbnail'];
+  Widget build(BuildContext c) => AnimatedBuilder(animation: Listenable.merge([ThemePrefs.bgPath, ThemePrefs.template, ThemePrefs.dim]), builder: (_, __) => ValueListenableBuilder<Map?>(valueListenable: now, builder: (_, s, __) {
+    final bgp = ThemePrefs.bgPath.value;
+    final dim = ThemePrefs.dim.value;
+    final tp = ThemePrefs.tpl;
+    final dark = Theme.of(c).brightness == Brightness.dark;
+    final url = bgp != null ? null : s?['thumbnail'];
     return Stack(fit: StackFit.expand, children: [
       Container(color: EvelynColors.of(c).bg),
+      if (bgp == null && dark) Container(decoration: BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [tp[1], tp[2]]))),
+      if (bgp != null) Image.file(File(bgp), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
       AnimatedSwitcher(duration: const Duration(milliseconds: 700),
         child: url != null
           ? Opacity(key: ValueKey(url), opacity: 0.5, child: ImageFiltered(
@@ -201,9 +259,9 @@ class Backdrop extends StatelessWidget {
               colors: [Colors.white.withOpacity(0.16), Colors.transparent])))),
       Container(decoration: BoxDecoration(gradient: LinearGradient(
         begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [EvelynColors.of(c).bg.withOpacity(0.4), EvelynColors.of(c).bg.withOpacity(0.93)]))),
+        colors: [EvelynColors.of(c).bg.withOpacity(bgp != null ? dim * 0.8 : 0.4), EvelynColors.of(c).bg.withOpacity(bgp != null ? (dim + 0.3).clamp(0.0, 0.97).toDouble() : 0.93)]))),
     ]);
-  });
+  }));
 }
 
 class Gate extends StatefulWidget { const Gate({super.key}); @override State<Gate> createState() => _G(); }
@@ -327,13 +385,15 @@ class _S extends State<Shell> {
   @override
   Widget build(BuildContext c) => Scaffold(body: Stack(children: [
     const Positioned.fill(child: Backdrop()),
-    SafeArea(child: Column(children: [
-      Expanded(child: NotificationListener<ScrollNotification>(onNotification: onScroll, child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), children: [
-        const Keep(HomePage()), const Keep(PlaylistsPage()), Keep(SettingsPage(onLogout: widget.onLogout)),
-      ]))),
-      const MiniPlayer(),
-      GlassNav(index: tab, onChange: go, compact: compact),
-    ])),
+    Positioned.fill(child: SafeArea(bottom: false, child: NotificationListener<ScrollNotification>(onNotification: onScroll, child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), children: [
+      const Keep(HomePage()), const Keep(PlaylistsPage()), Keep(SettingsPage(onLogout: widget.onLogout)),
+    ])))),
+    Positioned(left: 0, right: 0, bottom: 0, child: SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      AnimatedBuilder(animation: Listenable.merge([ThemePrefs.accentOn, ThemePrefs.accent]), builder: (_, __) => Column(mainAxisSize: MainAxisSize.min, children: [
+        MiniPlayer(),
+        GlassNav(index: tab, onChange: go, compact: compact),
+      ])),
+    ]))),
   ]));
 }
 
@@ -353,6 +413,7 @@ class _GN extends State<GlassNav> {
   int prev = 0;
   double? dragX;
   int lastAt = -1;
+  double bx = 0;
   @override
   void didUpdateWidget(covariant GlassNav old) {
     super.didUpdateWidget(old);
@@ -372,18 +433,55 @@ class _GN extends State<GlassNav> {
     final right = widget.index >= prev;
     final still = MediaQuery.of(c).disableAnimations;
     final frac = widget.compact ? 0.62 : 1.0;
+    final pillW = (MediaQuery.of(c).size.width - 36) * frac;
+    final inner = pillW - 10;
+    final bw = inner / items.length;
+    final ph = widget.compact ? 50.0 : 58.0;
+    final bl = 5 + (bx - bw / 2).clamp(0.0, inner - bw).toDouble() - 8;
+    final bi = (bx / bw).floor().clamp(0, items.length - 1).toInt();
+    Widget lip() => Positioned(top: 4, left: 18, right: 18, height: 5,
+      child: DecoratedBox(decoration: BoxDecoration(color: col.fg.withOpacity(0.35), borderRadius: BorderRadius.circular(3))));
+    final bubble = Positioned(left: bl, top: -7, width: bw + 16, height: ph + 24,
+      child: IgnorePointer(child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: dragX != null ? 1.0 : 0.0),
+        duration: still ? Duration.zero : const Duration(milliseconds: 360),
+        curve: Curves.easeOutBack,
+        builder: (_, t, child) => Opacity(opacity: t.clamp(0.0, 1.0).toDouble(),
+          child: Transform.scale(scale: 0.7 + 0.3 * t, child: child)),
+        child: Container(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(30),
+            boxShadow: [BoxShadow(color: col.fg.withOpacity(0.22), blurRadius: 16)]),
+          child: ClipRRect(borderRadius: BorderRadius.circular(30),
+            child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: Container(
+                decoration: BoxDecoration(color: col.fg.withOpacity(0.14),
+                  border: Border.all(color: col.fg.withOpacity(0.5), width: 1),
+                  borderRadius: BorderRadius.circular(30)),
+                child: Stack(children: [
+                  Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(items[bi].$2, size: 30, color: on),
+                    const SizedBox(height: 2),
+                    Text(c.t('nav_${items[bi].$3.toLowerCase()}'), style: TextStyle(
+                      fontSize: 11, fontWeight: FontWeight.w700, color: on)),
+                  ])),
+                  lip(),
+                  Positioned(bottom: 4, left: 18, right: 18, height: 5,
+                    child: DecoratedBox(decoration: BoxDecoration(color: col.fg.withOpacity(0.35), borderRadius: BorderRadius.circular(3)))),
+                ]))))))));
     return Center(child: AnimatedContainer(
       duration: still ? Duration.zero : const Duration(milliseconds: 420),
       curve: _lead,
-      width: (MediaQuery.of(c).size.width - 36) * frac,
+      width: pillW,
       margin: const EdgeInsets.fromLTRB(0, 0, 0, 10),
-      child: ClipRRect(
+      child: Stack(clipBehavior: Clip.none, children: [ClipRRect(
         borderRadius: BorderRadius.circular(34),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
           child: Container(
             padding: const EdgeInsets.all(5),
-            decoration: EvelynTheme.glassDeco(col, EvelynTheme.rNav),
+            decoration: BoxDecoration(color: col.fg.withOpacity(0.05),
+              border: Border.all(color: col.fg.withOpacity(0.14), width: 0.7),
+              borderRadius: BorderRadius.circular(EvelynTheme.rNav)),
             child: SizedBox(height: widget.compact ? 50 : 58, child: LayoutBuilder(builder: (_, cs) {
               final w = cs.maxWidth / items.length;
               int at(double x) => (x / w).floor().clamp(0, items.length - 1).toInt();
@@ -401,13 +499,13 @@ class _GN extends State<GlassNav> {
                 onTapUp: (d) => pick(at(d.localPosition.dx)),
                 onHorizontalDragStart: (d) {
                   lastAt = at(d.localPosition.dx);
-                  setState(() => dragX = d.localPosition.dx);
+                  setState(() { dragX = d.localPosition.dx; bx = dragX!; });
                 },
                 onHorizontalDragUpdate: (d) {
                   final x = d.localPosition.dx.clamp(0.0, cs.maxWidth).toDouble();
                   final k = at(x);
                   if (k != lastAt) { lastAt = k; HapticFeedback.selectionClick(); }
-                  setState(() => dragX = x);
+                  setState(() { dragX = x; bx = x; });
                 },
                 onHorizontalDragEnd: (_) {
                   final k = at(dragX ?? 0);
@@ -415,6 +513,23 @@ class _GN extends State<GlassNav> {
                   pick(k);
                 },
                 onHorizontalDragCancel: () => setState(() => dragX = null),
+                onLongPressStart: (d) {
+                  lastAt = at(d.localPosition.dx);
+                  HapticFeedback.mediumImpact();
+                  setState(() { dragX = d.localPosition.dx; bx = dragX!; });
+                },
+                onLongPressMoveUpdate: (d) {
+                  final x = d.localPosition.dx.clamp(0.0, cs.maxWidth).toDouble();
+                  final k = at(x);
+                  if (k != lastAt) { lastAt = k; HapticFeedback.selectionClick(); }
+                  setState(() { dragX = x; bx = x; });
+                },
+                onLongPressEnd: (_) {
+                  final k = at(dragX ?? 0);
+                  setState(() => dragX = null);
+                  pick(k);
+                },
+                onLongPressCancel: () => setState(() => dragX = null),
                 child: Stack(children: [
                   Positioned.fill(child: dragging
                     ? Stack(children: [capsule((dragX! - w / 2).clamp(0.0, cs.maxWidth - w).toDouble(), w)])
@@ -441,7 +556,9 @@ class _GN extends State<GlassNav> {
                         color: i == shown ? on : off)),
                     ]))]),
                 ]));
-            })))))));
+            }))))),
+        bubble,
+      ])));
   }
 }
 
@@ -539,13 +656,14 @@ class _H extends State<HomePage> {
       ]));
   }
   @override
-  Widget build(BuildContext c) => ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+  Widget build(BuildContext c) => ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 150), children: [
     Padding(padding: const EdgeInsets.only(top: 14, bottom: 14), child: Row(children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(greet(c), style: TextStyle(fontSize: 13, color: EvelynColors.of(c).sub)),
         const Text('EVELYN', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 1)),
       ])),
       IconButton(icon: const Icon(Icons.search_rounded), onPressed: () => openPage(c, c.t('search'), const SearchPage())),
+      IconButton(icon: const Icon(Icons.people_alt_rounded), onPressed: () => openPage(c, 'Teman', const SocialPage())),
       IconButton(icon: const Icon(Icons.queue_music_rounded), onPressed: () => openPage(c, c.t('queue'), const QueuePage())),
     ])),
     chips(c),
@@ -560,8 +678,32 @@ class _H extends State<HomePage> {
 class SearchPage extends StatefulWidget { final String? initial; const SearchPage({super.key, this.initial}); @override State<SearchPage> createState() => _SP(); }
 class _SP extends State<SearchPage> {
   final ctl = TextEditingController();
-  List songs = [], hist = []; bool busy = false;
-  @override void initState() { super.initState(); loadHist(); if (widget.initial != null) WidgetsBinding.instance.addPostFrameCallback((_) => go(widget.initial!)); }
+  List songs = [], hist = [], extra = []; bool busy = false;
+  @override void initState() { super.initState(); loadHist(); loadExtra(); if (widget.initial != null) WidgetsBinding.instance.addPostFrameCallback((_) => go(widget.initial!)); }
+  void loadExtra() => getJ('/home').then((x) {
+    if (x is List && mounted) setState(() => extra = [for (final e in x) if (e is Map && (e['title'] == 'Trending' || e['title'] == 'Rilis baru')) e]);
+  }).catchError((_) {});
+  Widget idle(BuildContext c) {
+    final col = EvelynColors.of(c);
+    Widget title(String t) => Padding(padding: const EdgeInsets.only(top: 24, bottom: 10),
+      child: Text(t, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      title('Jelajahi suasana'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final m in _H.moods) GestureDetector(onTap: () => go(m.$2),
+          child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            decoration: BoxDecoration(color: col.fg.withOpacity(0.10), borderRadius: BorderRadius.circular(EvelynTheme.rPill)),
+            child: Text(m.$1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)))),
+      ]),
+      for (final e in extra) ...[
+        title('${e['title']}'),
+        SizedBox(height: 214, child: ListView.separated(scrollDirection: Axis.horizontal,
+          itemCount: (e['songs'] as List).length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (_, i) => SongCard(Map.from((e['songs'] as List)[i])))),
+      ],
+    ]);
+  }
   void loadHist() => getJ('/history/search').then((x) { if (x is List && mounted) setState(() => hist = x); }).catchError((_) {});
   Future<void> go(String t) async {
     t = t.trim(); if (t.isEmpty) return;
@@ -584,6 +726,7 @@ class _SP extends State<SearchPage> {
       child: Wrap(spacing: 8, runSpacing: 8, children: [
         for (final h in hist) GestureDetector(onTap: () => go('$h'),
           child: Glass(radius: 20, pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Text('$h')))])),
+    if (songs.isEmpty && !busy) idle(c),
     for (final s in songs) SongTile(Map.from(s)),
   ]);
 }

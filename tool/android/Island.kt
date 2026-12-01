@@ -34,9 +34,9 @@ object IslandCfg {
     const val DAMP = 0.80f; const val RESP_SCALE = 0.4f
     const val BLUR_MAX = 10f; const val STAGGER_MS = 40L; const val SWAP_MS = 150L
     const val AUTO_COLLAPSE_MS = 6000L
-    const val TINT_ALPHA = 148                       // 58% (mode fallback)
-    const val SHEEN_TOP = 41; const val SHEEN_BOTTOM = 10   // 16% -> 4%
-    const val BORDER_TOP = 89; const val BORDER_BOTTOM = 20 // 35% -> 8%
+    const val TINT_ALPHA = 120                       // 58% (mode fallback)
+    const val SHEEN_TOP = 64; const val SHEEN_BOTTOM = 8   // 16% -> 4%
+    const val BORDER_TOP = 130; const val BORDER_BOTTOM = 28 // 35% -> 8%
     const val GLOW_MS = 700f; const val SHINE_MS = 700f
     const val BOUNCE = 0.05f
     const val PRESS_ISLAND = 1.04f; const val PRESS_BTN = 0.94f
@@ -220,6 +220,7 @@ object Island {
     private var appCtx: Context? = null
     private var wm: WindowManager? = null
     private var glass: Glass? = null
+    private var holder: FrameLayout? = null
     private var lp: WindowManager.LayoutParams? = null
     private var d = 1f
     private var wB = 0
@@ -249,6 +250,12 @@ object Island {
 
     private fun dp(v: Number) = v.toFloat() * d
     private fun dpi(v: Number) = (v.toFloat() * d).toInt()
+    private fun win(w: Int, h: Int) {
+        val p = lp ?: return
+        if (p.width == w && p.height == h) return
+        p.width = w; p.height = h
+        try { wm?.updateViewLayout(holder, p) } catch (_: Exception) {}
+    }
     private fun go(s: Spring, t: Float) { s.target = t; if (reduce) { s.x = t; s.v = 0f } }
     private val cb = Choreographer.FrameCallback { frame(it) }
     private val collapse = Runnable { if (state == 1) setState(0) }
@@ -411,7 +418,7 @@ object Island {
                 MotionEvent.ACTION_MOVE -> {
                     if (!moved && hypot(e.rawX - sx, e.rawY - sy) > dp(8)) moved = true
                     if (moved) { 
-                        try { wm?.updateViewLayout(g, p) } catch (_: Exception) {} }
+                        try { wm?.updateViewLayout(holder, p) } catch (_: Exception) {} }
                 }
                 MotionEvent.ACTION_UP -> { go(ss, 1f); if (!moved) setState(if (state == 0) 1 else if (state == 1) 2 else 1)
                     scheduleCollapse(); kick() }
@@ -419,6 +426,8 @@ object Island {
             }
             true
         }
+        holder = FrameLayout(c).apply { clipChildren = false
+            addView(g, FrameLayout.LayoutParams(dpi(IslandCfg.A_W), dpi(IslandCfg.A_H), Gravity.TOP or Gravity.CENTER_HORIZONTAL)) }
         glass = g; lp = p
         c.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(x: Context?, i: Intent?) { kick() }
@@ -438,6 +447,7 @@ object Island {
         sh.response = if (grow) IslandCfg.RESP_LAG else IslandCfg.RESP_LEAD
         sr.response = IslandCfg.RESP_LAG
         go(sw, wT); go(sh, hT); go(sr, rT)
+        win(max(lp?.width ?: 0, wT.toInt()), max(lp?.height ?: 0, hT.toInt()))
         swap(old, n)
         if (n == 2 && !reduce && !lowPower) shine = 0f
         scheduleCollapse(); kick()
@@ -499,7 +509,7 @@ object Island {
                 titles.forEach { it.text = title }; artists.forEach { it.text = artist }
                 waveTarget = if (playing) 1f else 0.12f
                 if (hiding) { hiding = false; hideAnim?.cancel(); g.scaleX = 1f; g.scaleY = 1f; g.alpha = 1f; blur(g, 0f) }
-                if (g.parent == null) {
+                if (holder?.parent == null) {
                     state = 0
                     sw.response = IslandCfg.RESP_LEAD; sh.response = IslandCfg.RESP_LAG; sr.response = IslandCfg.RESP_LAG
                     sw.x = dp(IslandCfg.A_W); sw.target = sw.x; sw.v = 0f
@@ -511,10 +521,10 @@ object Island {
                         v.alpha = 1f; v.scaleX = 1f; v.scaleY = 1f; blur(v, 0f)
                         for (k in 0 until v.childCount) { v.getChildAt(k).alpha = 1f; v.getChildAt(k).scaleX = 1f; v.getChildAt(k).scaleY = 1f } }
                     g.radius = sr.x; g.alpha = 0f
-                    wm?.addView(g, p)
+                    wm?.addView(holder, p)
                     setPlayIcon(playing, false)
                     onNewSong(true)
-                    main.postDelayed({ if (glass?.parent != null && !hiding) setState(1) }, 450)
+                    main.postDelayed({ if (holder?.parent != null && !hiding) setState(1) }, 450)
                 } else {
                     setPlayIcon(playing, true)
                     if (songChanged) onNewSong(false)
@@ -539,7 +549,7 @@ object Island {
     fun hide() {
         main.post {
             val g = glass ?: return@post
-            if (g.parent == null || hiding) return@post
+            if (holder?.parent == null || hiding) return@post
             hiding = true; main.removeCallbacks(collapse)
             hideAnim = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = if (reduce) 150 else 300; interpolator = AccelerateInterpolator()
@@ -551,7 +561,7 @@ object Island {
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(a: Animator) {
                         if (!hiding) return
-                        try { wm?.removeView(g) } catch (_: Exception) {}
+                        try { wm?.removeView(holder) } catch (_: Exception) {}
                         hiding = false; active = false; blur(g, 0f)
                     }
                 })
@@ -561,14 +571,14 @@ object Island {
     }
 
     private fun kick() {
-        if (active || glass?.parent == null || hiding) return
+        if (active || holder?.parent == null || hiding) return
         active = true; last = 0L
         Choreographer.getInstance().postFrameCallback(cb)
     }
 
     private fun frame(ns: Long) {
         val g = glass; val p = lp; val c = appCtx
-        if (g == null || p == null || c == null || g.parent == null) { active = false; return }
+        if (g == null || p == null || c == null || holder?.parent == null) { active = false; return }
         val pm = c.getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!pm.isInteractive) { active = false; return }
         lowPower = pm.isPowerSaveMode
@@ -577,8 +587,7 @@ object Island {
         else { ss.x = 1f }
         val w = max(dp(20), sw.x).toInt(); val h = max(dp(20), sh.x).toInt()
         if (w != lastW || h != lastH) {
-            lastW = w; lastH = h; p.width = w; p.height = h
-            try { wm?.updateViewLayout(g, p) } catch (_: Exception) {}
+            lastW = w; lastH = h; (g.layoutParams as FrameLayout.LayoutParams).let { it.width = w; it.height = h; g.layoutParams = it }
         }
         g.radius = sr.x
         if (!hiding) {
@@ -603,8 +612,9 @@ object Island {
             tElapsed?.text = fmt(cs * 1000L); tRemain?.text = "-" + fmt(max(0L, durMs - cs * 1000L))
         }
         g.invalidate()
+        if (sw.settled(0.5f) && sh.settled(0.5f) && !hiding) win(lastW, lastH)
         val keep = playing || waveBusy || glow > 0f || shine < 1f ||
             !(sw.settled(0.5f) && sh.settled(0.5f) && sr.settled(0.5f) && ss.settled(0.003f))
-        if (keep) Choreographer.getInstance().postFrameCallback(cb) else active = false
+        if (keep) Choreographer.getInstance().postFrameCallback(cb) else { active = false; if (!hiding) win(lastW, lastH) }
     }
 }
