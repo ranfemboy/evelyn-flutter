@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'main.dart';
 import 'playlists.dart';
 import 'player_styles.dart';
+import 'player_scenes.dart';
 
 class StyleArt extends StatefulWidget {
   final Map s;
@@ -86,8 +87,8 @@ class _SA extends State<StyleArt> with SingleTickerProviderStateMixin {
   Widget build(BuildContext c) => ValueListenableBuilder<int>(
     valueListenable: playerStyle,
     builder: (_, v, __) {
-      if (v == 2) return _kaset();
-      if (v == 3) return _eq();
+      if (v == 2) return SceneArt(s: widget.s, side: widget.side, arc: false);
+      if (v == 3) return SceneArt(s: widget.s, side: widget.side, arc: true);
       return Center(child: Hero(tag: 'cover',
         child: coverBox(widget.s['thumbnail'], widget.side, radius: 16)));
     });
