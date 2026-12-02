@@ -87,8 +87,7 @@ class _SA extends State<StyleArt> with SingleTickerProviderStateMixin {
   Widget build(BuildContext c) => ValueListenableBuilder<int>(
     valueListenable: playerStyle,
     builder: (_, v, __) {
-      if (v == 2) return SceneArt(s: widget.s, side: widget.side, arc: false);
-      if (v == 3) return SceneArt(s: widget.s, side: widget.side, arc: true);
+      if (v == 1) return SceneArt(s: widget.s, side: widget.side, arc: false);
       return Center(child: Hero(tag: 'cover',
         child: coverBox(widget.s['thumbnail'], widget.side, radius: 16)));
     });

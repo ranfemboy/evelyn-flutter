@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'main.dart';
 
 class LyricLine extends StatefulWidget {
-  const LyricLine({super.key});
+  final double size;
+  final double box;
+  const LyricLine({super.key, this.size = 15, this.box = 44});
   @override
   State<LyricLine> createState() => _LyricLineS();
 }
@@ -90,7 +92,7 @@ class _LyricLineS extends State<LyricLine> {
     final dur = MediaQuery.of(c).disableAnimations
         ? Duration.zero : const Duration(milliseconds: 250);
     return SizedBox(
-      height: 44,
+      height: widget.box,
       child: AnimatedSwitcher(
         duration: dur,
         child: line.isEmpty
@@ -98,8 +100,9 @@ class _LyricLineS extends State<LyricLine> {
           : Align(
               key: ValueKey(cur),
               alignment: Alignment.centerLeft,
-              child: Text(line, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
-                  height: 1.25, color: Colors.white70)))));
+              child: Text(line, maxLines: widget.size > 20 ? 3 : 2, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: widget.size,
+                  fontWeight: widget.size > 20 ? FontWeight.w800 : FontWeight.w600,
+                  height: 1.25, color: widget.size > 20 ? Colors.white : Colors.white70)))));
   }
 }

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'main.dart';
 
-const kStyleNames = ['Klasik', 'Piringan', 'Kaset', 'Equalizer'];
+const kStyleNames = ['Klasik', 'Piringan', 'Equalizer'];
 const _kStyleIcons = [
   Icons.view_agenda_rounded, Icons.album_rounded,
-  Icons.radio_rounded, Icons.equalizer_rounded,
+  Icons.equalizer_rounded,
 ];
 
 final playerStyle = ValueNotifier<int>(0);

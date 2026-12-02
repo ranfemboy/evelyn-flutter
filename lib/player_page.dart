@@ -8,6 +8,7 @@ import 'playlists.dart';
 import 'theme.dart';
 import 'player_styles.dart';
 import 'player_art.dart';
+import 'player_eq.dart';
 import 'l10n.dart';
 
 String mmss(Duration d) =>
@@ -66,7 +67,7 @@ class _FP extends State<FullPlayer> {
           if (s == null) return Center(child: Text(c.t('no_song'), style: const TextStyle(color: Colors.white70)));
           final th = s['thumbnail'] == null ? null : '${s['thumbnail']}';
           WidgetsBinding.instance.addPostFrameCallback((_) => _tint(th));
-          return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+          return ValueListenableBuilder<int>(valueListenable: playerStyle, builder: (_, sv, __) => sv == 2 ? EqLayout(s: s) : ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
             StyleArt(s: s, side: side),
             const SizedBox(height: 28),
             Text('${s['title']}', maxLines: 2, overflow: TextOverflow.ellipsis,
@@ -118,7 +119,7 @@ class _FP extends State<FullPlayer> {
                 q.isEmpty ? c.t('queue_empty') : c.t('next_up').replaceAll('{n}', '${q.first['title']}'),
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70))))),
             const StylePill(),
-          ]);
+          ]));
         })),
       ])),
     ]));
