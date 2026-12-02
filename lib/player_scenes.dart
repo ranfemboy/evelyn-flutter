@@ -126,3 +126,89 @@ class _SceneS extends State<SceneArt> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext c) => widget.arc ? _arcView() : _turn();
 }
+
+class _VinylP extends CustomPainter {
+  @override
+  void paint(Canvas c, Size z) {
+    final o = Offset(z.width / 2, z.height / 2);
+    final r = z.width / 2;
+    c.drawCircle(o, r, Paint()..color = const Color(0xFF0B0B0B));
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Colors.white.withOpacity(0.07);
+    for (var k = 0.5; k < 0.97; k += 0.04) {
+      c.drawCircle(o, r * k, ring);
+    }
+    c.drawCircle(o, r, Paint()
+      ..shader = SweepGradient(colors: [
+        Colors.white.withOpacity(0.0), Colors.white.withOpacity(0.10),
+        Colors.white.withOpacity(0.0), Colors.white.withOpacity(0.10),
+        Colors.white.withOpacity(0.0),
+      ]).createShader(Rect.fromCircle(center: o, radius: r)));
+  }
+
+  @override
+  bool shouldRepaint(_VinylP o) => false;
+}
+
+class _ToneP extends CustomPainter {
+  final double v;
+  _ToneP(this.v);
+
+  @override
+  void paint(Canvas c, Size z) {
+    final w = z.width;
+    final pv = Offset(w * 0.88, z.height * 0.12);
+    final th = -0.12 + 0.47 * v;
+    final len = w * 0.58;
+    final dir = Offset(-m.sin(th), m.cos(th));
+    final tip = pv + dir * len;
+    final back = pv - dir * (w * 0.07);
+    c.drawCircle(pv, w * 0.075, Paint()..color = const Color(0xFF141414));
+    c.drawLine(back, tip, Paint()
+      ..color = const Color(0xFFE2E2E2)
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round);
+    c.drawCircle(pv, w * 0.035, Paint()..color = const Color(0xFF3A3A3A));
+    c.save();
+    c.translate(tip.dx, tip.dy);
+    c.rotate(th);
+    c.drawRRect(RRect.fromLTRBR(-8, -4, 8, 22, const Radius.circular(4)),
+      Paint()..color = const Color(0xFF1A1A1A));
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ToneP o) => o.v != v;
+}
+
+class _TicksP extends CustomPainter {
+  final double t;
+  final bool on;
+  final double cy;
+  final double r0;
+  final double maxLen;
+  _TicksP(this.t, this.on, this.cy, this.r0, this.maxLen);
+
+  @override
+  void paint(Canvas c, Size z) {
+    const n = 45;
+    final o = Offset(z.width / 2, cy);
+    final p = Paint()
+      ..color = Colors.white.withOpacity(0.6)
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < n; i++) {
+      final th = -0.12 + (m.pi + 0.24) * i / (n - 1);
+      final amp = on
+          ? 0.25 + 0.75 * m.sin(2 * m.pi * (t * (1 + i % 3)) + i * 0.9).abs()
+          : 0.15;
+      final dir = Offset(m.cos(th), m.sin(th));
+      c.drawLine(o + dir * r0, o + dir * (r0 + maxLen * amp), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TicksP o) => o.t != t || o.on != on;
+}
