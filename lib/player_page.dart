@@ -9,6 +9,7 @@ import 'theme.dart';
 import 'player_styles.dart';
 import 'player_art.dart';
 import 'player_eq.dart';
+import 'music_card.dart';
 import 'l10n.dart';
 
 String mmss(Duration d) =>
@@ -43,7 +44,7 @@ class _FP extends State<FullPlayer> {
   Widget _pill(IconData i, VoidCallback f, {bool on = false}) => GestureDetector(
     onTap: f,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
       decoration: BoxDecoration(color: Colors.white.withOpacity(on ? 0.28 : 0.12), borderRadius: BorderRadius.circular(22)),
       child: Icon(i, size: 22, color: Colors.white)));
 
@@ -87,6 +88,8 @@ class _FP extends State<FullPlayer> {
               _pill(Icons.queue_music_rounded, () => openPage(c, c.t('queue'), const QueuePage())),
               const SizedBox(width: 10),
               _pill(Icons.lyrics_rounded, () => Navigator.push(c, MaterialPageRoute(builder: (_) => const LyricsPage()))),
+              const SizedBox(width: 10),
+              _pill(Icons.ios_share_rounded, () => Navigator.push(c, MaterialPageRoute(builder: (_) => MusicCardPage(s: s)))),
               const SizedBox(width: 10),
               _pill(Icons.more_horiz_rounded, () => songSheet(c, Map.from(s))),
             ]),
