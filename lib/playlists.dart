@@ -6,6 +6,7 @@ import 'main.dart';
 import 'import_page.dart';
 import 'theme.dart';
 import 'l10n.dart';
+import 'playlist_poster.dart';
 
 void snack(BuildContext c, String t) => ScaffoldMessenger.of(c)
     .showSnackBar(SnackBar(content: Text(t), duration: const Duration(seconds: 1)));
@@ -308,6 +309,7 @@ class _PD extends State<PlaylistDetail> {
           Row(children: [
             IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.pop(c)),
             const Spacer(),
+            IconButton(icon: const Icon(Icons.photo_size_select_actual_rounded), onPressed: songs.isEmpty ? null : () => Navigator.push(c, MaterialPageRoute(builder: (_) => PlaylistPosterPage(name: name, songs: songs)))),
             IconButton(icon: const Icon(Icons.ios_share_rounded), onPressed: shareIt),
             PopupMenuButton<String>(
               onSelected: (v) => v == 'rename' ? rename() : remove(),

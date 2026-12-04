@@ -5,6 +5,7 @@ import 'package:palette_generator/palette_generator.dart';
 import 'main.dart';
 import 'l10n.dart';
 import 'playlists.dart';
+import 'lyric_card.dart';
 
 class _L {
   final Duration t;
@@ -219,6 +220,9 @@ class _LP extends State<LyricsPage> {
           builder: (_, ids, __) => _circle(
             ids.contains(id) ? Icons.star_rounded : Icons.star_border_rounded,
             () { if (s != null) toggleLike(Map.from(s as Map)); })),
+        const SizedBox(width: 8),
+        _circle(Icons.format_quote_rounded,
+          () { if (s != null) Navigator.push(c, MaterialPageRoute(builder: (_) => LyricCardPage(s: Map.from(s as Map)))); }),
         const SizedBox(width: 8),
         _circle(Icons.more_horiz_rounded,
           () { if (s != null) songSheet(c, Map.from(s as Map)); }),

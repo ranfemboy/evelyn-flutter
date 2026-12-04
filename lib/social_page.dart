@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'main.dart';
 import 'playlists.dart';
 import 'theme.dart';
+import 'chat_page.dart';
 
 Widget avatarBox(dynamic url, double r) {
   final u = url?.toString() ?? '';
@@ -66,6 +69,10 @@ class _SocialPageState extends State<SocialPage> {
     final k = EvelynColors.of(c);
     final short = _q.text.trim().length < 2;
     return Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: Align(alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => openPage(c, 'Pesan', const ChatListPage()),
+          icon: const Icon(Icons.chat_bubble_outline_rounded), label: const Text('Pesan')))),
       Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: TextField(
         controller: _q, onChanged: _onChange, textInputAction: TextInputAction.search,
         decoration: InputDecoration(hintText: 'Cari pengguna',
@@ -87,7 +94,7 @@ class _SocialPageState extends State<SocialPage> {
                 title: Text('${u['display_name'] ?? u['username']}', maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('@${u['username']}', style: TextStyle(color: k.sub)),
+                subtitle: Text('@${u['username']}${u['moots'] == true ? '  ·  Moots' : ''}', style: TextStyle(color: k.sub)),
                 trailing: followBtn(u['following'] == true, () => _toggle(i)),
                 onTap: () => openPage(c, 'Profil', UserPage(id: '${u['id']}')));
             })),
@@ -116,6 +123,21 @@ class _UserPageState extends State<UserPage> {
       setState(() { if (x is Map) { u = x; } else { err = true; } });
     } catch (_) {
       if (mounted) setState(() => err = true);
+    }
+  }
+
+  Future<void> _msg(BuildContext c) async {
+    try {
+      final r = await http.post(Uri.parse('$apiUrl/chat/with/${widget.id}'), headers: hdr, body: '{}');
+      final j = jsonDecode(r.body);
+      if (r.statusCode == 200 && j is Map && j['id'] != null) {
+        if (!mounted) return;
+        openPage(c, '${u?['display_name'] ?? u?['username'] ?? ''}', ChatPage(cid: '${j['id']}', user: Map.from(u ?? {})));
+      } else if (mounted) {
+        ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content: Text('Hanya bisa chat dengan Moots (saling follow)')));
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content: Text('Gagal membuka percakapan')));
     }
   }
 
@@ -159,8 +181,22 @@ class _UserPageState extends State<UserPage> {
         if (d['self'] != true) followBtn(d['following'] == true, _follow),
       ]),
       const SizedBox(height: 12),
-      Text('${d['followers'] ?? 0} pengikut  ·  ${d['following_count'] ?? 0} mengikuti',
-        style: TextStyle(color: k.sub)),
+      Row(children: [
+        GestureDetector(
+          onTap: () => openPage(c, 'Pengikut', FollowListPage(uid: widget.id, mode: 'followers')),
+          child: Text('${d['followers'] ?? 0} pengikut', style: TextStyle(color: k.sub))),
+        Text('  ·  ', style: TextStyle(color: k.sub)),
+        GestureDetector(
+          onTap: () => openPage(c, 'Mengikuti', FollowListPage(uid: widget.id, mode: 'following')),
+          child: Text('${d['following_count'] ?? 0} mengikuti', style: TextStyle(color: k.sub))),
+        if (d['moots'] == true) ...[
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(color: k.fg.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
+            child: Text('Moots', style: TextStyle(color: k.fg, fontSize: 11, fontWeight: FontWeight.w700))),
+        ],
+      ]),
       if (nowM != null && nowM['title'] != null) ...[
         const SizedBox(height: 16),
         Glass(child: Row(children: [
@@ -178,6 +214,12 @@ class _UserPageState extends State<UserPage> {
         ])),
       ],
       const SizedBox(height: 20),
+      if (d['moots'] == true && d['self'] != true) Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: k.fg, foregroundColor: k.bg, shape: const StadiumBorder()),
+          onPressed: () => _msg(c),
+          icon: const Icon(Icons.chat_bubble_rounded), label: const Text('Kirim pesan'))),
       const Text('Playlist', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
       if (pls.isEmpty) Padding(padding: const EdgeInsets.only(top: 12),
         child: Text('Belum ada playlist publik', style: TextStyle(color: k.sub))),
@@ -243,5 +285,74 @@ class _PubPlaylistState extends State<PubPlaylist> {
         }
         return SongTile(songs[i - 1], onPlay: () => playContext(songs, start: i - 1));
       });
+  }
+}
+
+class FollowListPage extends StatefulWidget {
+  final String uid, mode;
+  const FollowListPage({super.key, required this.uid, required this.mode});
+  @override
+  State<FollowListPage> createState() => _FollowListPageState();
+}
+
+class _FollowListPageState extends State<FollowListPage> {
+  List users = [];
+  bool loaded = false, err = false;
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    try {
+      final x = await getJ('/users/${widget.uid}/${widget.mode}');
+      if (!mounted) return;
+      setState(() { users = x is List ? x : []; loaded = true; err = false; });
+    } catch (_) {
+      if (mounted) setState(() { err = true; loaded = true; });
+    }
+  }
+
+  void _toggle(int i) {
+    final u = Map<String, dynamic>.from(users[i] as Map);
+    final on = u['following'] == true;
+    postJ(on ? '/unfollow/${u['id']}' : '/follow/${u['id']}', {});
+    u['following'] = !on;
+    setState(() => users[i] = u);
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final k = EvelynColors.of(c);
+    if (!loaded) return const Center(child: CircularProgressIndicator());
+    if (err) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Gagal memuat', style: TextStyle(color: k.sub)),
+          TextButton(onPressed: () { setState(() => loaded = false); _load(); }, child: const Text('Coba lagi')),
+        ]),
+      );
+    }
+    if (users.isEmpty) {
+      return Center(child: Text(widget.mode == 'followers' ? 'Belum ada pengikut' : 'Belum mengikuti siapa pun',
+          style: TextStyle(color: k.sub)));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      itemCount: users.length,
+      itemBuilder: (_, i) {
+        final u = users[i] as Map;
+        return ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: avatarBox(u['avatar_url'], 24),
+          title: Text('${u['display_name'] ?? u['username']}', maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text('@${u['username']}${u['moots'] == true ? '  ·  Moots' : ''}',
+              style: TextStyle(color: k.sub)),
+          trailing: u['self'] == true ? null : followBtn(u['following'] == true, () => _toggle(i)),
+          onTap: () => openPage(c, 'Profil', UserPage(id: '${u['id']}')),
+        );
+      },
+    );
   }
 }

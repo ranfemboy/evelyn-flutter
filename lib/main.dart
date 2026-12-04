@@ -19,6 +19,7 @@ import 'theme.dart';
 import 'l10n.dart';
 import 'deeplink.dart';
 import 'social_page.dart';
+import 'streak.dart';
 
 const apiUrl = 'https://api.evelynn.biz.id';
 const webClientId = '566999742869-ua2ik829kklo293mfvu123t8h4j7kliv.apps.googleusercontent.com';
@@ -196,6 +197,7 @@ Future<void> main() async {
   token = await store.read(key: 'tok') ?? '';
   player.processingStateStream.listen((s) { if (s == ProcessingState.completed) nextSong(); });
   Island.init();
+  StreakTracker.i.start();
   await ThemeCtl.load();
   await ThemePrefs.load();
   await Lang.load();
@@ -639,6 +641,28 @@ class _H extends State<HomePage> {
             borderRadius: BorderRadius.circular(EvelynTheme.rPill)),
           child: Text(moods[i].$1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))))));
   }
+  Widget streakCard(BuildContext c) {
+    final col = EvelynColors.of(c);
+    return GestureDetector(
+      onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const StreakPage())),
+      child: Container(
+        margin: const EdgeInsets.only(top: 16),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: col.fg.withOpacity(0.08), borderRadius: BorderRadius.circular(EvelynTheme.rCard)),
+        child: ValueListenableBuilder<int>(
+          valueListenable: StreakTracker.i.todaySeconds,
+          builder: (_, s, __) => Row(children: [
+            const Icon(Icons.local_fire_department_rounded, color: Color(0xFFFF7A1A), size: 32),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Streak', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')} / 10:00 hari ini', style: TextStyle(color: col.sub, fontSize: 12)),
+            ])),
+            Icon(Icons.chevron_right_rounded, color: col.sub),
+          ])),
+      ));
+  }
   Widget emptyCard(BuildContext c) {
     final col = EvelynColors.of(c);
     return Container(margin: const EdgeInsets.only(top: 24), padding: const EdgeInsets.all(20),
@@ -667,6 +691,7 @@ class _H extends State<HomePage> {
       IconButton(icon: const Icon(Icons.queue_music_rounded), onPressed: () => openPage(c, c.t('queue'), const QueuePage())),
     ])),
     chips(c),
+    streakCard(c),
     if (hist.isNotEmpty) ...[head(c.t('recent')), recent(hist.take(6).toList())],
     if (!loaded) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
     if (loaded && data.isEmpty && hist.isEmpty) emptyCard(c),
