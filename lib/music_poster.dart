@@ -74,7 +74,7 @@ class _PosterPageState extends State<PosterPage> {
   Future<void> _pickPhoto() async {
     try {
       final x = await ImagePicker()
-          .pickImage(source: ImageSource.gallery, maxWidth: 1080, imageQuality: 80);
+          .pickImage(source: ImageSource.gallery, maxWidth: 1400, imageQuality: 88);
       if (x != null && mounted) {
         setState(() {
           photo = File(x.path);
