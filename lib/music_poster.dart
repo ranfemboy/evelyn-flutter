@@ -25,7 +25,8 @@ class _Item {
 
 class PosterPage extends StatefulWidget {
   final Map s;
-  const PosterPage({super.key, required this.s});
+  final List<Map>? songs;
+  const PosterPage({super.key, required this.s, this.songs});
   @override
   State<PosterPage> createState() => _PosterPageState();
 }
@@ -63,6 +64,10 @@ class _PosterPageState extends State<PosterPage> {
   }
 
   List<Map> _songs() {
+    final given = widget.songs;
+    if (given != null && given.isNotEmpty) {
+      return [for (final e in given.take(4)) Map.from(e)];
+    }
     final out = <Map>[Map.from(widget.s)];
     for (final e in queue.value) {
       if (out.length >= 4) break;
