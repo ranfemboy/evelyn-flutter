@@ -25,6 +25,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/evelyn_card_base.png
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.1

@@ -3,6 +3,8 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'main.dart';
+import 'music_poster.dart';
+import 'poster_pick.dart';
 import 'import_page.dart';
 import 'theme.dart';
 import 'l10n.dart';
@@ -309,7 +311,11 @@ class _PD extends State<PlaylistDetail> {
           Row(children: [
             IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.pop(c)),
             const Spacer(),
-            IconButton(icon: const Icon(Icons.photo_size_select_actual_rounded), onPressed: songs.isEmpty ? null : () => Navigator.push(c, MaterialPageRoute(builder: (_) => PlaylistPosterPage(name: name, songs: songs)))),
+            IconButton(icon: const Icon(Icons.photo_size_select_actual_rounded), onPressed: songs.isEmpty ? null : () async {
+              final ch = await pickPosterSongs(c, songs);
+              if (ch == null || ch.isEmpty || !c.mounted) return;
+              Navigator.push(c, MaterialPageRoute(builder: (_) => PosterPage(s: ch.first, songs: ch)));
+            }),
             IconButton(icon: const Icon(Icons.ios_share_rounded), onPressed: shareIt),
             PopupMenuButton<String>(
               onSelected: (v) => v == 'rename' ? rename() : remove(),

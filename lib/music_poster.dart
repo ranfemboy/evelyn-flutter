@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -30,12 +31,15 @@ class PosterPage extends StatefulWidget {
 }
 
 class _PosterPageState extends State<PosterPage> {
-  static const cw = 360.0, ch = 640.0, cardW = 150.0, cardH = 276.0;
+  static const cw = 360.0, ch = 640.0, cardW = 150.0, cardH = 268.0;
   final _key = GlobalKey();
   final _tc = TextEditingController();
   int style = 0;
   int sel = 0;
   bool busy = false, cutBusy = false, exporting = false;
+  bool vidBusy = false;
+  int vidSec = 10;
+  String vidMsg = '';
   File? photo;
   Uint8List? cut;
   String bigText = '';
@@ -155,6 +159,147 @@ class _PosterPageState extends State<PosterPage> {
     if (mounted) setState(() => cutBusy = false);
   }
 
+  Future<String?> _upload(Uint8List bytes, String mime) async {
+    final r = await http
+        .post(Uri.parse('$apiUrl/poster/asset'),
+            headers: {...hdr, 'Content-Type': mime}, body: bytes)
+        .timeout(const Duration(seconds: 90));
+    if (r.statusCode != 200) throw 'upload ${r.statusCode}';
+    return (jsonDecode(r.body) as Map)['id']?.toString();
+  }
+
+  Future<void> _makeVideo() async {
+    if (vidBusy || busy) return;
+    if (style == 1 && photo == null) {
+      _snack('Pilih foto dulu untuk video gaya Teks raksasa');
+      return;
+    }
+    final cards = [for (final it in items) if (!it.isText && it.song != null) it];
+    if (cards.isEmpty) return;
+    setState(() {
+      vidBusy = true;
+      vidMsg = 'Mengunggah...';
+    });
+    try {
+      String? photoId;
+      String? cutId;
+      final pf = photo;
+      if (pf != null) {
+        final lp = pf.path.toLowerCase();
+        final mime = lp.endsWith('.png')
+            ? 'image/png'
+            : lp.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+        photoId = await _upload(await pf.readAsBytes(), mime);
+      }
+      final ct = cut;
+      if (ct != null) cutId = await _upload(ct, 'image/png');
+      final body = jsonEncode({
+        'style': style == 0 ? 1 : 2,
+        'text': bigText,
+        'duration': vidSec,
+        'audioIdx': 0,
+        'photoId': photoId,
+        'cutoutId': cutId,
+        'songs': [
+          for (final it in cards)
+            {
+              'id': it.song!['id'],
+              'title': it.song!['title'],
+              'artist': it.song!['artist'],
+              'thumbnail': it.song!['thumbnail'],
+              'duration': it.song!['duration'],
+            }
+        ],
+        'layout': [
+          for (final it in cards)
+            {
+              'cx': it.pos.dx,
+              'cy': it.pos.dy,
+              'sc': it.sc,
+              'rot': it.rot,
+              'tx': it.tx,
+              'ty': it.ty,
+            }
+        ],
+      });
+      final r = await http
+          .post(Uri.parse('$apiUrl/poster/video'), headers: hdr, body: body)
+          .timeout(const Duration(seconds: 30));
+      if (r.statusCode == 429) {
+        _snack('Masih ada video yang diproses, atau batas per jam tercapai');
+        return;
+      }
+      if (r.statusCode == 503) {
+        _snack('Server sedang sibuk, coba lagi sebentar');
+        return;
+      }
+      if (r.statusCode != 200) {
+        _snack('Gagal memulai video (${r.statusCode})');
+        return;
+      }
+      final id = (jsonDecode(r.body) as Map)['jobId'].toString();
+      var done = false;
+      var noAudio = false;
+      final end = DateTime.now().add(const Duration(minutes: 14));
+      while (mounted && DateTime.now().isBefore(end)) {
+        await Future.delayed(const Duration(seconds: 3));
+        final s = await http
+            .get(Uri.parse('$apiUrl/poster/video/$id'), headers: hdr)
+            .timeout(const Duration(seconds: 20));
+        if (s.statusCode != 200) {
+          _snack('Status video hilang');
+          return;
+        }
+        final m = jsonDecode(s.body) as Map;
+        final st = '${m['status']}';
+        if (st == 'error') {
+          _snack('Render gagal: ${m['error'] ?? ''}');
+          return;
+        }
+        if (st == 'done') {
+          noAudio = m['noAudio'] == true;
+          done = true;
+          break;
+        }
+        if (mounted) {
+          setState(() => vidMsg =
+              st == 'queued' ? 'Antrean ke-${m['position']}' : 'Merender video...');
+        }
+      }
+      if (!done) {
+        _snack('Video terlalu lama, coba lagi');
+        return;
+      }
+      if (mounted) setState(() => vidMsg = 'Mengunduh...');
+      final d = await http
+          .get(Uri.parse('$apiUrl/poster/video/$id?dl=1'), headers: hdr)
+          .timeout(const Duration(seconds: 120));
+      if (d.statusCode != 200) {
+        _snack('Unduh gagal (${d.statusCode})');
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final f = File('${dir.path}/evelyn_poster_${DateTime.now().millisecondsSinceEpoch}.mp4');
+      await f.writeAsBytes(d.bodyBytes);
+      await Gal.putVideo(f.path, album: 'EVELYN');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(noAudio ? 'Video tersimpan (tanpa audio)' : 'Video tersimpan di galeri'),
+            action: SnackBarAction(
+                label: 'Bagikan', onPressed: () => Share.shareXFiles([XFile(f.path)]))));
+      }
+    } catch (_) {
+      _snack('Gagal membuat video');
+    } finally {
+      if (mounted) {
+        setState(() {
+          vidBusy = false;
+          vidMsg = '';
+        });
+      }
+    }
+  }
+
   void _pick(Offset f) {
     if (items.isEmpty) return;
     var best = 0;
@@ -267,80 +412,111 @@ class _PosterPageState extends State<PosterPage> {
     final th = (s['thumbnail'] ?? '').toString();
     final title = (s['title'] ?? '').toString();
     final artist = (s['artist'] ?? '').toString();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(11, 12, 11, 10),
-          decoration: BoxDecoration(
-              gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [tint.withOpacity(0.55), Colors.black.withOpacity(0.35)]),
-              border: Border.all(color: Colors.white.withOpacity(0.35), width: 1.1),
-              borderRadius: BorderRadius.circular(22)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Center(
-                child: Container(
-                    width: 26,
-                    height: 3,
-                    decoration: BoxDecoration(
-                        color: Colors.white54, borderRadius: BorderRadius.circular(2)))),
-            const SizedBox(height: 8),
-            ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                    width: double.infinity,
-                    height: 128,
-                    child: th.isEmpty
-                        ? _ph(tint)
-                        : Image.network(th, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _ph(tint)))),
-            const SizedBox(height: 8),
-            Text(title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
-            Text(artist,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, color: Colors.white70)),
-            const SizedBox(height: 8),
-            Stack(children: [
-              Container(
-                  height: 3,
+    return LayoutBuilder(builder: (_, bc) {
+      final w = bc.maxWidth;
+      final h = bc.maxHeight;
+      final r = w * 0.085;
+      final pad = w * 0.075;
+      final cov = w * 0.85;
+      return Container(
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withOpacity(0.45),
+                  blurRadius: w * 0.16,
+                  offset: Offset(0, w * 0.07)),
+            ]),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(r),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: Stack(fit: StackFit.expand, children: [
+              Container(color: tint.withOpacity(0.2)),
+              Opacity(
+                  opacity: 0.6,
+                  child: Image.asset('assets/evelyn_card_base.png',
+                      fit: BoxFit.fill,
+                      errorBuilder: (_, __, ___) => Container(color: Colors.white12))),
+              DecoratedBox(
                   decoration: BoxDecoration(
-                      color: Colors.white24, borderRadius: BorderRadius.circular(2))),
-              FractionallySizedBox(
-                  widthFactor: 0.38,
-                  child: Container(
-                      height: 3,
+                      gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white.withOpacity(0.24),
+                            Colors.white.withOpacity(0.0),
+                            Colors.black.withOpacity(0.16)
+                          ],
+                          stops: const [0.0, 0.5, 1.0]))),
+              Positioned(
+                  left: pad,
+                  top: h * 0.042,
+                  width: cov,
+                  height: cov,
+                  child: ClipRRect(
+                      borderRadius: BorderRadius.circular(w * 0.04),
+                      child: th.isEmpty
+                          ? _ph(tint)
+                          : Image.network(th,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => _ph(tint)))),
+              Positioned(
+                  left: pad,
+                  right: pad,
+                  top: h * 0.545,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: w * 0.085,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white)),
+                    Text(artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: w * 0.065, color: Colors.white70)),
+                  ])),
+              Positioned(
+                  left: pad,
+                  top: h * 0.652,
+                  width: cov * 0.38,
+                  height: h * 0.011,
+                  child: DecoratedBox(
                       decoration: BoxDecoration(
-                          color: Colors.white, borderRadius: BorderRadius.circular(2)))),
+                          color: Colors.white.withOpacity(0.92),
+                          borderRadius: BorderRadius.circular(3)))),
+              Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: h * 0.045,
+                  child: Center(
+                      child: Container(
+                          padding: EdgeInsets.symmetric(horizontal: w * 0.06, vertical: w * 0.02),
+                          decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.16),
+                              borderRadius: BorderRadius.circular(99)),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.graphic_eq_rounded, size: w * 0.07, color: Colors.white70),
+                            SizedBox(width: w * 0.02),
+                            Text('EVELYN',
+                                style: TextStyle(
+                                    fontSize: w * 0.05,
+                                    color: Colors.white70,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 2)),
+                          ])))),
+              IgnorePointer(
+                  child: DecoratedBox(
+                      decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(r),
+                          border: Border.all(color: Colors.white.withOpacity(0.5), width: 1.2)))),
             ]),
-            const SizedBox(height: 6),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: const [
-              Icon(Icons.skip_previous_rounded, size: 22, color: Colors.white),
-              Icon(Icons.pause_rounded, size: 28, color: Colors.white),
-              Icon(Icons.skip_next_rounded, size: 22, color: Colors.white),
-            ]),
-            const Spacer(),
-            Center(
-                child: Row(mainAxisSize: MainAxisSize.min, children: const [
-              Icon(Icons.graphic_eq_rounded, size: 11, color: Colors.white70),
-              SizedBox(width: 4),
-              Text('EVELYN',
-                  style: TextStyle(
-                      fontSize: 8,
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 2)),
-            ])),
-          ]),
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   Widget _bigText(double w) => Center(
@@ -383,34 +559,41 @@ class _PosterPageState extends State<PosterPage> {
         child: Transform(alignment: Alignment.center, transform: m, child: child));
   }
 
-  Widget _footer() => Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      height: 34,
-      child: Container(
-          color: Colors.black.withOpacity(0.55),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(children: [
+  Widget _footer() {
+    const sh = [
+      Shadow(color: Color(0xCC000000), blurRadius: 3, offset: Offset(0, 0)),
+      Shadow(color: Color(0x99000000), blurRadius: 1, offset: Offset(0.6, 0.6)),
+      Shadow(color: Color(0x99000000), blurRadius: 1, offset: Offset(-0.6, -0.6)),
+    ];
+    return Positioned(
+        left: 0,
+        right: 0,
+        bottom: 12,
+        child: IgnorePointer(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
             ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(3),
                 child: Image.asset('assets/logo.png',
-                    width: 18,
-                    height: 18,
+                    width: 13,
+                    height: 13,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Icon(
-                        Icons.graphic_eq_rounded, size: 18, color: Colors.white70))),
-            const SizedBox(width: 7),
+                    errorBuilder: (_, __, ___) =>
+                        const Icon(Icons.graphic_eq_rounded, size: 13, color: Colors.white))),
+            const SizedBox(width: 6),
             const Text('EVELYN',
                 style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 3)),
-            const Spacer(),
-            Text('\u00a9 ${DateTime.now().year} EVELYN',
-                style: const TextStyle(fontSize: 8, color: Colors.white54)),
-          ])));
+                    letterSpacing: 3,
+                    shadows: sh)),
+          ]),
+          const SizedBox(height: 2),
+          Text('\u00a9 ${DateTime.now().year} EVELYN',
+              style: const TextStyle(fontSize: 8, color: Colors.white70, shadows: sh)),
+        ])));
+  }
 
   Widget _canvas() {
     final kids = <Widget>[Positioned.fill(child: _bg())];
@@ -525,6 +708,32 @@ class _PosterPageState extends State<PosterPage> {
                           icon: const Icon(Icons.ios_share_rounded),
                           label: const Text('Bagikan'))),
                 ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  const Text('Video'),
+                  const SizedBox(width: 10),
+                  for (final d in const [5, 10, 20])
+                    Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                            label: Text('${d}s'),
+                            selected: vidSec == d,
+                            onSelected: vidBusy ? null : (_) => setState(() => vidSec = d))),
+                ]),
+                SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                        onPressed: (busy || vidBusy) ? null : _makeVideo,
+                        icon: vidBusy
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.movie_creation_rounded),
+                        label: Text(vidBusy
+                            ? (vidMsg.isEmpty ? 'Memproses video...' : vidMsg)
+                            : 'Buat video'))),
+
               ]),
             ),
           ),

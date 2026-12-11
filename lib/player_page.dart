@@ -91,7 +91,7 @@ class _FP extends State<FullPlayer> {
               _pill(Icons.lyrics_rounded, () => Navigator.push(c, MaterialPageRoute(builder: (_) => const LyricsPage()))),
               const SizedBox(width: 10),
               _pill(Icons.ios_share_rounded, () => Navigator.push(c, MaterialPageRoute(builder: (_) => MusicCardPage(s: s)))),
-              _pill(Icons.photo_size_select_actual_rounded, () => Navigator.push(c, MaterialPageRoute(builder: (_) => PosterPage(s: s)))),
+              
               const SizedBox(width: 10),
               _pill(Icons.more_horiz_rounded, () => songSheet(c, Map.from(s))),
             ]),
