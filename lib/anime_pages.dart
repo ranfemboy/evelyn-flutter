@@ -249,11 +249,19 @@ class _WatchPageState extends State<WatchPage> {
     try {
       final srcs = await animeStream('${widget.anime['slug']}', '${widget.ep['slug']}');
       if (srcs.isEmpty) throw 'Tidak ada sumber video yang bisa diputar';
-      final v = VideoPlayerController.networkUrl(Uri.parse('${srcs.first['url']}'));
-      await v.initialize();
-      await v.play();
-      if (!mounted) { await v.dispose(); return; }
-      setState(() { vc = v; loading = false; });
+      Object? lastErr;
+      for (final s in srcs) {
+        final v = VideoPlayerController.networkUrl(Uri.parse('${s['url']}'),
+          httpHeaders: {'Authorization': 'Bearer $token'});
+        try {
+          await v.initialize();
+          await v.play();
+          if (!mounted) { await v.dispose(); return; }
+          setState(() { vc = v; loading = false; });
+          return;
+        } catch (e) { lastErr = e; try { await v.dispose(); } catch (_) {} }
+      }
+      throw lastErr ?? 'Tidak ada sumber yang bisa diputar';
     } catch (e) { if (mounted) setState(() { loading = false; err = '$e'; }); }
   }
   @override void dispose() { vc?.dispose(); super.dispose(); }

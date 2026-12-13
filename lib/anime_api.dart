@@ -30,7 +30,7 @@ Future<List> animeStream(String slug, String epSlug) async {
   return [
     for (final s in srcs.whereType<Map>())
       if ('${s['url'] ?? ''}'.isNotEmpty)
-        {'url': '${s['url']}'.startsWith('http') ? '${s['url']}' : '$apiUrl${s['url']}', 'quality': '${s['quality'] ?? 'Auto'}'}
+        {'url': '${s['url']}'.startsWith('http') ? '${s['url']}' : '$apiUrl${s['url']}&t=$token', 'quality': '${s['quality'] ?? 'Auto'}'}
   ];
 }
 
