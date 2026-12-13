@@ -1,0 +1,291 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+
+const kStickerCats = <String, List<String>>{
+  'Musik': ['headphone', 'vinyl', 'note', 'eq', 'mic'],
+  'Suasana': ['sun', 'moon', 'star', 'cloud', 'flame', 'heart'],
+  'Kata': ['oke', 'mantap', 'gass', 'siap', 'santuy', 'wkwk'],
+};
+
+class StickerView extends StatelessWidget {
+  final String id;
+  final double size;
+  const StickerView(this.id, this.size, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _StickerPainter(id)),
+    );
+  }
+}
+
+Future<String?> pickSticker(BuildContext c) {
+  return showModalBottomSheet<String>(context: c, builder: (_) => const _StickerSheet());
+}
+
+class _StickerSheet extends StatefulWidget {
+  const _StickerSheet();
+  @override
+  State<_StickerSheet> createState() => _StickerSheetState();
+}
+
+class _StickerSheetState extends State<_StickerSheet> {
+  String cat = kStickerCats.keys.first;
+
+  @override
+  Widget build(BuildContext context) {
+    final ids = kStickerCats[cat] ?? const <String>[];
+    return SafeArea(
+      child: SizedBox(
+        height: 340,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Row(children: [
+              for (final k in kStickerCats.keys)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(k),
+                    selected: cat == k,
+                    onSelected: (_) => setState(() => cat = k),
+                  ),
+                ),
+            ]),
+          ),
+          Expanded(
+            child: GridView.count(
+              crossAxisCount: 4,
+              padding: const EdgeInsets.all(12),
+              children: [
+                for (final id in ids)
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context, id),
+                    child: Padding(padding: const EdgeInsets.all(6), child: StickerView(id, 64)),
+                  ),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _StickerPainter extends CustomPainter {
+  final String id;
+  _StickerPainter(this.id);
+
+  static const _cols = <String, List<Color>>{
+    'headphone': [Color(0xFF8E5CFF), Color(0xFF4A6BFF)],
+    'vinyl': [Color(0xFF2B2D42), Color(0xFF5C5F7A)],
+    'note': [Color(0xFFFF6FA5), Color(0xFFFF9A5C)],
+    'eq': [Color(0xFF00C6A7), Color(0xFF1E88E5)],
+    'mic': [Color(0xFFFF5C5C), Color(0xFFFF8F5C)],
+    'sun': [Color(0xFFFFB300), Color(0xFFFF7043)],
+    'moon': [Color(0xFF3F51B5), Color(0xFF1A237E)],
+    'star': [Color(0xFFFFCA28), Color(0xFFFB8C00)],
+    'cloud': [Color(0xFF64B5F6), Color(0xFF1976D2)],
+    'flame': [Color(0xFFFF5252), Color(0xFFD32F2F)],
+    'heart': [Color(0xFFFF4D8D), Color(0xFFD81B60)],
+    'oke': [Color(0xFF43A047), Color(0xFF1B5E20)],
+    'mantap': [Color(0xFFFF7043), Color(0xFFD84315)],
+    'gass': [Color(0xFFE53935), Color(0xFFFF8F00)],
+    'siap': [Color(0xFF1E88E5), Color(0xFF3949AB)],
+    'santuy': [Color(0xFF26A69A), Color(0xFF00796B)],
+    'wkwk': [Color(0xFFAB47BC), Color(0xFF6A1B9A)],
+  };
+
+  static const _txt = <String, String>{
+    'oke': 'OKE', 'mantap': 'MANTAP', 'gass': 'GASS',
+    'siap': 'SIAP', 'santuy': 'SANTUY', 'wkwk': 'WKWK',
+  };
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    canvas.save();
+    canvas.scale(s.width / 100, s.height / 100);
+    final cols = _cols[id] ?? const [Color(0xFF777777), Color(0xFF555555)];
+    final grad = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: cols,
+    ).createShader(const Rect.fromLTWH(0, 0, 100, 100));
+    final white = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+    Paint line(double w) => Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final t = _txt[id];
+    if (t != null) {
+      final r = RRect.fromRectAndRadius(const Rect.fromLTWH(4, 24, 92, 52), const Radius.circular(18));
+      canvas.drawRRect(r, Paint()..shader = grad);
+      canvas.drawRRect(
+          r.deflate(3),
+          Paint()
+            ..color = Colors.white.withOpacity(0.35)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5);
+      final fs = (58 / (t.length * 0.64)).clamp(14.0, 30.0).toDouble();
+      final tp = TextPainter(
+        text: TextSpan(
+            text: t,
+            style: TextStyle(color: Colors.white, fontSize: fs, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset((100 - tp.width) / 2, (100 - tp.height) / 2));
+      canvas.restore();
+      return;
+    }
+
+    canvas.drawCircle(const Offset(50, 50), 46, Paint()..shader = grad);
+    canvas.drawCircle(
+        const Offset(50, 50),
+        43,
+        Paint()
+          ..color = Colors.white.withOpacity(0.25)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5);
+
+    switch (id) {
+      case 'headphone':
+        {
+          canvas.drawArc(Rect.fromCircle(center: const Offset(50, 54), radius: 22), math.pi, math.pi, false, line(6));
+          canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(23, 52, 11, 22), const Radius.circular(5)), white);
+          canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(66, 52, 11, 22), const Radius.circular(5)), white);
+          break;
+        }
+      case 'vinyl':
+        {
+          canvas.drawCircle(const Offset(50, 50), 30, line(3));
+          canvas.drawCircle(
+              const Offset(50, 50),
+              21,
+              Paint()
+                ..color = Colors.white.withOpacity(0.45)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 2);
+          canvas.drawCircle(const Offset(50, 50), 9, white);
+          canvas.drawCircle(const Offset(50, 50), 2.5, Paint()..color = cols[0]);
+          break;
+        }
+      case 'note':
+        {
+          canvas.drawOval(Rect.fromCenter(center: const Offset(40, 67), width: 20, height: 15), white);
+          canvas.drawLine(const Offset(48, 66), const Offset(48, 28), line(5));
+          final f = Path()
+            ..moveTo(48, 28)
+            ..cubicTo(60, 30, 68, 38, 64, 54);
+          canvas.drawPath(f, line(5));
+          break;
+        }
+      case 'eq':
+        {
+          final hs = [22.0, 40.0, 30.0, 48.0];
+          for (int i = 0; i < 4; i++) {
+            final x = 29.0 + i * 12;
+            canvas.drawRRect(
+                RRect.fromRectAndRadius(Rect.fromLTWH(x, 74 - hs[i], 8, hs[i]), const Radius.circular(4)), white);
+          }
+          break;
+        }
+      case 'mic':
+        {
+          canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(40, 22, 20, 34), const Radius.circular(10)), white);
+          canvas.drawArc(Rect.fromCenter(center: const Offset(50, 50), width: 38, height: 38), 0, math.pi, false, line(4));
+          canvas.drawLine(const Offset(50, 70), const Offset(50, 78), line(4));
+          canvas.drawLine(const Offset(40, 78), const Offset(60, 78), line(4));
+          break;
+        }
+      case 'sun':
+        {
+          canvas.drawCircle(const Offset(50, 50), 13, white);
+          for (int i = 0; i < 8; i++) {
+            final a = i * math.pi / 4;
+            canvas.drawLine(
+                Offset(50 + 22 * math.cos(a), 50 + 22 * math.sin(a)),
+                Offset(50 + 31 * math.cos(a), 50 + 31 * math.sin(a)),
+                line(5));
+          }
+          break;
+        }
+      case 'moon':
+        {
+          final m = Path.combine(
+            PathOperation.difference,
+            Path()..addOval(Rect.fromCircle(center: const Offset(48, 52), radius: 24)),
+            Path()..addOval(Rect.fromCircle(center: const Offset(60, 44), radius: 20)),
+          );
+          canvas.drawPath(m, white);
+          break;
+        }
+      case 'star':
+        {
+          final p = Path();
+          for (int i = 0; i < 10; i++) {
+            final r = i.isEven ? 27.0 : 11.5;
+            final a = -math.pi / 2 + i * math.pi / 5;
+            final x = 50 + r * math.cos(a);
+            final y = 53 + r * math.sin(a);
+            if (i == 0) {
+              p.moveTo(x, y);
+            } else {
+              p.lineTo(x, y);
+            }
+          }
+          p.close();
+          canvas.drawPath(p, white);
+          break;
+        }
+      case 'cloud':
+        {
+          canvas.drawCircle(const Offset(38, 56), 12, white);
+          canvas.drawCircle(const Offset(52, 47), 16, white);
+          canvas.drawCircle(const Offset(67, 57), 11, white);
+          canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(28, 56, 50, 13), const Radius.circular(6)), white);
+          break;
+        }
+      case 'flame':
+        {
+          final p = Path()
+            ..moveTo(50, 20)
+            ..cubicTo(60, 34, 74, 46, 69, 62)
+            ..cubicTo(66, 76, 34, 76, 31, 62)
+            ..cubicTo(29, 52, 37, 46, 42, 36)
+            ..cubicTo(44, 44, 47, 46, 50, 48)
+            ..cubicTo(51, 40, 49, 30, 50, 20)
+            ..close();
+          canvas.drawPath(p, white);
+          canvas.drawOval(
+              Rect.fromCenter(center: const Offset(50, 66), width: 16, height: 18),
+              Paint()..color = const Color(0xFFFFD54F));
+          break;
+        }
+      case 'heart':
+        {
+          final p = Path()
+            ..moveTo(50, 74)
+            ..cubicTo(22, 54, 26, 28, 44, 32)
+            ..cubicTo(48, 33, 50, 36, 50, 38)
+            ..cubicTo(50, 36, 52, 33, 56, 32)
+            ..cubicTo(74, 28, 78, 54, 50, 74)
+            ..close();
+          canvas.drawPath(p, white);
+          break;
+        }
+      default:
+        break;
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_StickerPainter old) => old.id != id;
+}

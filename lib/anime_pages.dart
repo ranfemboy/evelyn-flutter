@@ -1,0 +1,736 @@
+// Layar mode Anime/Manga (Tahap 1). UI mengikuti gaya kartu musik:
+// carousel SongCard-like (thumbnail + judul), Glass, hitam-putih.
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
+import 'main.dart' show Glass, Backdrop, switchMode, token, store;
+import 'theme.dart';
+import 'playlists.dart' show coverBox;
+import 'anime_api.dart';
+
+TextStyle _subtle(BuildContext c) => TextStyle(color: EvelynColors.of(c).sub, fontSize: 13);
+
+Widget animeCard(Map a, BuildContext c, {VoidCallback? onTap}) => GestureDetector(
+  onTap: onTap,
+  child: SizedBox(width: 150, child: Glass(radius: 18, pad: const EdgeInsets.all(8),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      coverBox(a['cover'], 134),
+      const SizedBox(height: 8),
+      Text('${a['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+      Text([a['type'], a['year']].where((s) => '$s'.isNotEmpty).join(' • '),
+        maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 12)),
+    ]))));
+
+Widget mangaCard(Map m, BuildContext c, {VoidCallback? onTap}) => GestureDetector(
+  onTap: onTap,
+  child: SizedBox(width: 150, child: Glass(radius: 18, pad: const EdgeInsets.all(8),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      coverBox(m['cover'], 134),
+      const SizedBox(height: 8),
+      Text('${m['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+      if (m['latestChapter'] != null)
+        Text('Ch. ${m['latestChapter']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 12)),
+    ]))));
+
+Widget carousel(String t, List items, Widget Function(Map) card) => Column(
+  crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Padding(padding: const EdgeInsets.only(top: 24, bottom: 10),
+      child: Text(t, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+    SizedBox(height: 214, child: ListView.separated(scrollDirection: Axis.horizontal,
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(width: 12),
+      itemBuilder: (_, i) => card(Map.from(items[i])))),
+  ]);
+
+class AnimeHomePage extends StatefulWidget {
+  const AnimeHomePage({super.key});
+  @override State<AnimeHomePage> createState() => _AnimeHomePageState();
+}
+
+class _AnimeHomePageState extends State<AnimeHomePage> {
+  List latest = [], manhwa = [];
+  bool loaded = false;
+
+  @override void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try { final x = await animeLatest(1); if (mounted) setState(() => latest = x); } catch (_) {}
+    try { final x = await mangaLatest(1); if (mounted) setState(() => manhwa = x); } catch (_) {}
+    if (mounted) setState(() => loaded = true);
+  }
+
+  Widget bigCard(IconData i, String t, String s, VoidCallback f) {
+    final k = EvelynColors.of(context);
+    return Padding(padding: const EdgeInsets.only(bottom: 12), child: GestureDetector(
+      onTap: f, child: Glass(radius: 20, child: Row(children: [
+        Icon(i, size: 30, color: k.fg), const SizedBox(width: 16),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: k.fg)),
+          const SizedBox(height: 2), Text(s, style: _subtle(context)),
+        ])),
+        Icon(Icons.chevron_right_rounded, color: k.sub),
+      ]))));
+  }
+
+  @override
+  Widget build(BuildContext c) => ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 150), children: [
+    Padding(padding: const EdgeInsets.only(top: 14, bottom: 8), child: Row(children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Mode Anime', style: TextStyle(fontSize: 13, color: EvelynColors.of(c).sub)),
+        const Text('EVELYN', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      ])),
+      IconButton(icon: const Icon(Icons.music_note_rounded), tooltip: 'Kembali ke Musik',
+        onPressed: () => switchMode('music')),
+    ])),
+    bigCard(Icons.play_circle_outline_rounded, 'Streaming Anime', 'Lihat semua anime',
+      () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const AnimeListPage()))),
+    bigCard(Icons.menu_book_rounded, 'Baca Manga', 'Lihat semua manga',
+      () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const MangaListPage()))),
+    if (!loaded) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+    if (latest.isNotEmpty) carousel('Anime Terbaru', latest, (a) => animeCard(a, c,
+      onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => AnimeDetailPage(slug: '${a['slug']}'))))),
+    if (manhwa.isNotEmpty) carousel('Manga Update', manhwa.take(12).toList(), (m) => mangaCard(m, c,
+      onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => MangaDetailPage(slug: '${m['slug']}'))))),
+    const SizedBox(height: 16),
+  ]);
+}
+
+// ---------- Anime ----------
+
+class AnimeListPage extends StatefulWidget {
+  const AnimeListPage({super.key});
+  @override State<AnimeListPage> createState() => _AnimeListPageState();
+}
+
+class _AnimeListPageState extends State<AnimeListPage> {
+  List items = [];
+  bool loading = true, err = false;
+  int page = 1;
+  String q = '';
+  final ctrl = TextEditingController();
+
+  @override void initState() { super.initState(); _load(); }
+  Future<void> _load({bool next = false}) async {
+    if (loading && next) return;
+    setState(() { loading = true; err = false; });
+    try {
+      final l = q.isNotEmpty ? await animeSearch(q) : await animeLatest(page);
+      if (!mounted) return;
+      setState(() {
+        items = next ? [...items, ...l.where((x) => !items.any((y) => '${y['slug']}' == '${x['slug']}'))] : l;
+        loading = false;
+      });
+    } catch (_) { if (mounted) setState(() { loading = false; err = true; }); }
+  }
+
+  Widget rowCard(Map a) {
+    final k = EvelynColors.of(context);
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnimeDetailPage(slug: '${a['slug']}'))),
+      child: Glass(radius: 10, pad: const EdgeInsets.all(6), child: Row(children: [
+        coverBox(a['cover'], 56), const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${a['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: k.fg)),
+          if ('${a['type']}' != '' || '${a['year']}' != '')
+            Text([a['type'], a['year']].where((s) => '$s'.isNotEmpty).join(' • '), style: TextStyle(color: k.sub, fontSize: 12)),
+        ])),
+      ])));
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final w = (MediaQuery.of(c).size.width - 32 - 10) / 2;
+    return Scaffold(body: Stack(children: [
+      const Positioned.fill(child: Backdrop()),
+      SafeArea(child: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(8, 4, 16, 8), child: Row(children: [
+          IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(c).pop()),
+          Expanded(child: TextField(controller: ctrl,
+            decoration: InputDecoration(hintText: 'Cari anime...', isDense: true,
+              prefixIcon: const Icon(Icons.search_rounded), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              contentPadding: const EdgeInsets.symmetric(vertical: 10)),
+            onSubmitted: (s) { q = s.trim(); page = 1; _load(); })),
+        ])),
+        Expanded(child: err
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.cloud_off_rounded), const SizedBox(height: 8),
+              Text('Gagal memuat', style: _subtle(c)),
+              TextButton(onPressed: _load, child: const Text('Coba lagi'))]))
+          : NotificationListener<ScrollNotification>(onNotification: (n) {
+              if (n.metrics.pixels > n.metrics.maxScrollExtent - 400 && !loading && q.isEmpty) { page++; _load(next: true); }
+              return false;
+            }, child: GridView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 400, childAspectRatio: 2.6, mainAxisSpacing: 10, crossAxisSpacing: 10),
+              itemCount: items.length + (loading ? 2 : 0),
+              itemBuilder: (_, i) {
+                if (i >= items.length) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+                return SizedBox(width: w, child: rowCard(items[i]));
+              }))),
+      ])),
+    ]));
+  }
+}
+
+class AnimeDetailPage extends StatefulWidget {
+  final String slug;
+  const AnimeDetailPage({super.key, required this.slug});
+  @override State<AnimeDetailPage> createState() => _AnimeDetailPageState();
+}
+
+class _AnimeDetailPageState extends State<AnimeDetailPage> {
+  Map? a; List eps = []; bool loading = true, err = false;
+  @override void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    setState(() { loading = true; err = false; });
+    try {
+      final (it, e) = await animeDetail(widget.slug);
+      if (!mounted) return;
+      setState(() { a = it; eps = e; loading = false; });
+    } catch (_) { if (mounted) setState(() { loading = false; err = true; }); }
+  }
+  @override
+  Widget build(BuildContext c) {
+    final k = EvelynColors.of(c);
+    return Scaffold(body: Stack(children: [
+      const Positioned.fill(child: Backdrop()),
+      SafeArea(child: loading
+        ? const Center(child: CircularProgressIndicator())
+        : err ? Center(child: TextButton(onPressed: _load, child: const Text('Gagal memuat — coba lagi'))) : Column(children: [
+          Row(children: [
+            IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(c).pop()),
+            Expanded(child: Text('${a?['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          ]),
+          Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              coverBox(a?['cover'], 110), const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if ('${a?['status']}' != '') Text('${a?['status']}'.toUpperCase(),
+                  style: TextStyle(color: k.sub, fontSize: 11, fontWeight: FontWeight.w700)),
+                if ('${a?['year']}' != '') Padding(padding: const EdgeInsets.only(top: 2), child: Text('${a?['year']}', style: _subtle(c))),
+                if ('${a?['synopsis']}' != '') Padding(padding: const EdgeInsets.only(top: 6),
+                  child: Text('${a?['synopsis']}', style: TextStyle(color: k.sub, fontSize: 12, height: 1.4),
+                    maxLines: 6, overflow: TextOverflow.ellipsis)),
+              ])),
+            ]),
+            const SizedBox(height: 16),
+            Text('EPISODE (${eps.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: k.sub)),
+            const SizedBox(height: 8),
+            for (var ei = 0; ei < eps.length; ei++) Padding(padding: const EdgeInsets.only(bottom: 8), child: GestureDetector(
+              onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => WatchPage(anime: a!, eps: eps, index: ei))),
+              child: Glass(radius: 10, pad: const EdgeInsets.all(10), child: Row(children: [
+                Expanded(child: Text('${eps[ei]['title'] ?? 'Episode ${eps[ei]['number'] ?? ''}'}',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: k.fg), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                const Icon(Icons.play_arrow_rounded),
+              ])))),
+          ])),
+        ])),
+    ]));
+  }
+}
+
+class WatchPage extends StatefulWidget {
+  final Map anime; final List eps; final int index;
+  const WatchPage({super.key, required this.anime, required this.eps, required this.index});
+  @override State<WatchPage> createState() => _WatchPageState();
+}
+
+class _WatchPageState extends State<WatchPage> {
+  VideoPlayerController? vc;
+  List srcs = [];
+  int srcIdx = 0;
+  bool loading = true, showCtrl = false, fs = false;
+  int curIdx = 0;
+  String _err = '';
+  Timer? hideT;
+  List marks = [];
+
+  Map get ep => widget.eps[curIdx];
+
+  @override void initState() { super.initState(); curIdx = widget.index; _load(); }
+  @override void didUpdateWidget(WatchPage old) { super.didUpdateWidget(old); if (old.index != widget.index) { curIdx = widget.index; _load(); } }
+
+  String get bmKey => 'bm_anime_${widget.anime['slug']}_${ep['slug'] ?? ep['number']}';
+
+  Future<void> _loadMarks() async {
+    try { final s = await store.read(key: bmKey); if (mounted) setState(() => marks = s == null ? [] : (jsonDecode(s) as List)); } catch (_) { if (mounted) setState(() => marks = []); }
+  }
+  Future<void> _saveMarks() async { try { await store.write(key: bmKey, value: jsonEncode(marks)); } catch (_) {} }
+
+  Future<void> _load() async {
+    setState(() { loading = true; _err = ''; });
+    vc?.dispose(); vc = null;
+    await _loadMarks();
+    try {
+      final s = await animeStream('${widget.anime['slug']}', '${ep['slug'] ?? ep['number']}');
+      if (s.isEmpty) throw 'Tidak ada sumber video yang bisa diputar';
+      srcs = s; srcIdx = 0;
+      await _openSource();
+    } catch (e) { if (mounted) setState(() { loading = false; _err = '$e'; }); }
+  }
+
+  Future<void> _openSource() async {
+    Object? lastErr;
+    for (var i = srcIdx; i < srcs.length; i++) {
+      final v = VideoPlayerController.networkUrl(Uri.parse('${srcs[i]['url']}'),
+        httpHeaders: {'Authorization': 'Bearer $token'});
+      try {
+        await v.initialize();
+        await v.play();
+        if (!mounted) { await v.dispose(); return; }
+        v.addListener(_onV);
+        setState(() { vc = v; srcIdx = i; loading = false; _err = ''; showCtrl = true; });
+        _armHide();
+        return;
+      } catch (e) { lastErr = e; try { await v.dispose(); } catch (_) {} }
+    }
+    if (mounted) setState(() { loading = false; _err = '${lastErr ?? 'Tidak ada sumber yang bisa diputar'}'; });
+  }
+
+  void _onV() { if (mounted && vc != null) setState(() {}); }
+  void _armHide() { hideT?.cancel(); hideT = Timer(const Duration(seconds: 3), () { if (mounted) setState(() => showCtrl = false); }); }
+  void _toggleCtrl() { setState(() => showCtrl = !showCtrl); if (showCtrl) _armHide(); else hideT?.cancel(); }
+  void _tapVideo() { if (showCtrl) { hideT?.cancel(); setState(() => showCtrl = false); } else _toggleCtrl(); }
+
+  Future<void> _goEp(int i) async {
+    if (i < 0 || i >= widget.eps.length) return;
+    setState(() => curIdx = i);
+    await _load();
+  }
+  bool get hasPrev => curIdx > 0;
+  bool get hasNext => curIdx < widget.eps.length - 1;
+
+  Future<void> _toggleFs() async {
+    setState(() => fs = !fs);
+    if (fs) {
+      await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+    _armHide();
+  }
+
+  Future<void> _addMark() async {
+    if (vc == null) return;
+    final p = vc!.value.position;
+    setState(() => marks = [...marks, {'t': p.inMilliseconds, 'label': _fmt(p)}]);
+    await _saveMarks();
+    if (mounted) { setState(() => showCtrl = true); _armHide(); }
+  }
+
+  static String _fmt(Duration d) {
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final h = d.inHours;
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
+  }
+
+  @override void dispose() {
+    hideT?.cancel();
+    vc?.removeListener(_onV);
+    vc?.dispose();
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  // ---------- Kontrol player ----------
+
+  Widget _ctrlBtn(IconData i, String tip, VoidCallback? f, {double size = 30, Color color = Colors.white}) =>
+    IconButton(icon: Icon(i, size: size, color: color), tooltip: tip, onPressed: f);
+
+  Widget _playerArea() {
+    final v = vc!;
+    final val = v.value;
+    return AspectRatio(aspectRatio: val.aspectRatio == 0 ? 16 / 9 : val.aspectRatio, child: Stack(children: [
+      VideoPlayer(v),
+      if (val.isBuffering) const Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+      Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _tapVideo,
+        onDoubleTapDown: (d) {
+          final w = MediaQuery.of(context).size.width;
+          if (d.localPosition.dx < w * 0.35) _seek(-10);
+          else if (d.localPosition.dx > w * 0.65) _seek(10);
+        })),
+      AnimatedOpacity(opacity: showCtrl ? 1 : 0, duration: const Duration(milliseconds: 200),
+        child: IgnorePointer(ignoring: !showCtrl, child: Container(decoration: const BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Colors.black54, Colors.transparent, Colors.transparent, Colors.black87])),
+          child: Column(children: [
+            // bar atas
+            Row(children: [
+              _ctrlBtn(fs ? Icons.fullscreen_exit_rounded : Icons.arrow_back_rounded, 'Kembali', () async {
+                if (fs) await _toggleFs();
+                if (mounted) Navigator.of(context).pop();
+              }),
+              Expanded(child: Text('${ep['title'] ?? 'Episode ${ep['number'] ?? ''}'}',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                maxLines: 1, overflow: TextOverflow.ellipsis)),
+              _ctrlBtn(Icons.bookmark_add_rounded, 'Bookmark posisi ini', _addMark),
+              _ctrlBtn(fs ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded, 'Fullscreen',
+                _toggleFs, size: 28),
+            ]),
+            const Spacer(),
+            // tengah: skip & play
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              _ctrlBtn(Icons.replay_10_rounded, '-10 detik', () => _seek(-10), size: 36),
+              const SizedBox(width: 26),
+              _ctrlBtn(val.isPlaying ? Icons.pause_circle_rounded : Icons.play_circle_rounded, 'Play/Pause',
+                () { val.isPlaying ? v.pause() : v.play(); _armHide(); }, size: 62),
+              const SizedBox(width: 26),
+              _ctrlBtn(Icons.forward_10_rounded, '+10 detik', () => _seek(10), size: 36),
+            ]),
+            const Spacer(),
+            // progress bar + waktu
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
+              Text(_fmt(val.position), style: const TextStyle(color: Colors.white, fontSize: 12)),
+              Expanded(child: SliderTheme(data: SliderThemeData(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12)),
+                child: Slider(value: val.position.inMilliseconds.clamp(0, val.duration.inMilliseconds == 0 ? 1 : val.duration.inMilliseconds).toDouble(),
+                  max: (val.duration.inMilliseconds == 0 ? 1 : val.duration.inMilliseconds).toDouble(),
+                  activeColor: Colors.white, inactiveColor: Colors.white24,
+                  onChanged: (x) { v.seekTo(Duration(milliseconds: x.toInt())); _armHide(); }))),
+              Text(_fmt(val.duration), style: const TextStyle(color: Colors.white, fontSize: 12)),
+            ])),
+            // bar bawah
+            Row(children: [
+              _ctrlBtn(val.volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded, 'Mute/Volume',
+                () { v.setVolume(val.volume == 0 ? 1.0 : 0.0); _armHide(); }, size: 24),
+              TextButton(onPressed: () { _pickSpeed(); _armHide(); }, child: Text(
+                '${val.playbackSpeed}x', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+              TextButton(onPressed: () { _pickQuality(); _armHide(); }, child: Text(
+                '${srcs.isNotEmpty ? srcs[srcIdx]['quality'] : 'Auto'}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+              const Spacer(),
+              _ctrlBtn(Icons.skip_next_rounded, 'Episode berikutnya', hasNext ? () => _goEp(curIdx + 1) : null, size: 24),
+            ]),
+          ])))),
+    ]));
+  }
+  void _seek(int sec) {
+    if (vc == null) return;
+    final target = vc!.value.position + Duration(seconds: sec);
+    vc!.seekTo(target < Duration.zero ? Duration.zero : target);
+    _armHide();
+  }
+
+  Future<void> _pickSpeed() async {
+    const opts = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+    final cur = vc?.value.playbackSpeed ?? 1.0;
+    final pick = await showModalBottomSheet<double>(context: context, backgroundColor: const Color(0xFF1A1A1A),
+      builder: (_) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(padding: EdgeInsets.all(14), child: Text('Kecepatan putar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+        for (final o in opts) ListTile(
+          leading: Icon(o == cur ? Icons.check_rounded : Icons.circle_outlined, color: o == cur ? Colors.white : Colors.white24, size: 20),
+          title: Text('${o}x', style: const TextStyle(color: Colors.white)),
+          onTap: () => Navigator.pop(context, o)),
+      ])));
+    if (pick != null && vc != null) await vc!.setPlaybackSpeed(pick);
+  }
+
+  Future<void> _pickQuality() async {
+    final pick = await showModalBottomSheet<int>(context: context, backgroundColor: const Color(0xFF1A1A1A),
+      builder: (_) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(padding: EdgeInsets.all(14), child: Text('Kualitas', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+        for (var i = 0; i < srcs.length; i++) ListTile(
+          leading: Icon(i == srcIdx ? Icons.check_rounded : Icons.circle_outlined, color: i == srcIdx ? Colors.white : Colors.white24, size: 20),
+          title: Text('${srcs[i]['quality']}', style: const TextStyle(color: Colors.white)),
+          onTap: () => Navigator.pop(context, i)),
+      ])));
+    if (pick != null && pick != srcIdx && vc != null) {
+      final pos = vc!.value.position;
+      final wasPlaying = vc!.value.isPlaying;
+      vc!.removeListener(_onV); await vc!.dispose(); vc = null;
+      setState(() { srcIdx = pick; loading = true; });
+      await _openSource();
+      await vc?.seekTo(pos);
+      if (wasPlaying) vc?.play();
+    }
+  }
+
+  // ---------- Layout halaman ----------
+
+
+  Widget _highlights() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 8), child: Text('HIGHLIGHTS',
+      style: TextStyle(color: Colors.white60, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.5))),
+    SizedBox(height: 44, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16),
+      itemCount: marks.length,
+      separatorBuilder: (_, __) => const SizedBox(width: 8),
+      itemBuilder: (BuildContext _, int i) {
+        final m = Map.from(marks[i]);
+        return GestureDetector(
+          onTap: () { vc?.seekTo(Duration(milliseconds: (m['t'] ?? 0) as int)); _armHide(); },
+          onLongPress: () { setState(() => marks.removeAt(i)); _saveMarks(); },
+          child: Container(padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(color: Colors.white.withOpacity(0.08), borderRadius: BorderRadius.circular(99)),
+            child: Row(children: [
+              const Icon(Icons.bookmark_rounded, color: Colors.white, size: 16),
+              const SizedBox(width: 6),
+              Text('${m['label'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            ])));
+      },
+    )),
+    Padding(padding: const EdgeInsets.only(left: 16, top: 4), child: Text('Tahan untuk hapus bookmark',
+      style: TextStyle(color: Colors.white38, fontSize: 11))),
+  ]);
+
+  Widget _epChip(Map e, int i) {
+    final cur = i == curIdx;
+    return GestureDetector(onTap: cur ? null : () => _goEp(i), child: Container(width: 130, margin: const EdgeInsets.only(right: 10),
+      decoration: BoxDecoration(color: cur ? Colors.white.withOpacity(0.18) : Colors.white.withOpacity(0.06),
+        border: Border.all(color: cur ? Colors.white70 : Colors.white12, width: cur ? 1.2 : 0.6),
+        borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Stack(children: [
+          ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+            child: SizedBox(width: 130, height: 72, child: Image.network('${e['thumbnail'] ?? widget.anime['cover'] ?? ''}',
+              fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: Colors.white10, child: const Icon(Icons.movie_rounded, color: Colors.white24))))),
+          if (cur) Positioned(right: 6, top: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+            child: const Text('Aktif', style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800)))),
+        ]),
+        Padding(padding: const EdgeInsets.all(8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('EP ${e['number'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+          if ('${e['title'] ?? ''}'.isNotEmpty) Text('${e['title']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: cur ? Colors.white : Colors.white60, fontSize: 11)),
+        ])),
+      ])));
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final dark = const Color(0xFF121212);
+    if (loading && vc == null) {
+      return Scaffold(backgroundColor: dark, body: SafeArea(child: Column(children: [
+        Row(children: [
+          IconButton(icon: const Icon(Icons.arrow_back_rounded, color: Colors.white), onPressed: () => Navigator.of(c).pop()),
+          const Expanded(child: Text('Memuat...', style: TextStyle(color: Colors.white54))),
+        ]),
+        const Expanded(child: Center(child: CircularProgressIndicator())),
+      ])));
+    }
+    if (_err.isNotEmpty) {
+      return Scaffold(backgroundColor: dark, body: SafeArea(child: Column(children: [
+        Row(children: [
+          IconButton(icon: const Icon(Icons.arrow_back_rounded, color: Colors.white), onPressed: () => Navigator.of(c).pop()),
+          const Expanded(child: Text('Gagal', style: TextStyle(color: Colors.white54))),
+        ]),
+        Expanded(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.error_outline_rounded, color: Colors.white54), const SizedBox(height: 8),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 32), child: Text(_err, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54))),
+          TextButton(onPressed: _load, child: const Text('Coba lagi')),
+        ]))),
+      ])));
+    }
+    return Scaffold(backgroundColor: dark, body: SafeArea(child: RefreshIndicator(onRefresh: _load, child: ListView(children: [
+      _playerArea(),
+      // judul + info episode
+      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${widget.anime['title'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('Episode ${ep['number'] ?? ''}${'${ep['title'] ?? ''}'.isNotEmpty && '${ep['title']}' != 'Episode ${ep['number']}' ? ' • ${ep['title']}' : ''}',
+          style: const TextStyle(color: Colors.white60, fontSize: 13)),
+        const SizedBox(height: 10),
+        Row(children: [
+          OutlinedButton.icon(onPressed: hasPrev ? () => _goEp(curIdx - 1) : null,
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: hasPrev ? Colors.white24 : Colors.white10)),
+            icon: const Icon(Icons.skip_previous_rounded, size: 20), label: const Text('Sebelumnya', style: TextStyle(fontSize: 12.5))),
+          const SizedBox(width: 10),
+          OutlinedButton.icon(onPressed: hasNext ? () => _goEp(curIdx + 1) : null,
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: hasNext ? Colors.white24 : Colors.white10)),
+            icon: const Icon(Icons.skip_next_rounded, size: 20), label: const Text('Berikutnya', style: TextStyle(fontSize: 12.5))),
+        ]),
+      ])),
+      if (marks.isNotEmpty) _highlights(),
+      // Episodes
+      Padding(padding: const EdgeInsets.fromLTRB(16, 18, 0, 4), child: Text('EPISODES (${widget.eps.length})',
+        style: const TextStyle(color: Colors.white60, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.5))),
+      SizedBox(height: 140, child: ListView.builder(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: widget.eps.length, itemBuilder: (_, i) => _epChip(widget.eps[i], i))),
+      const SizedBox(height: 24),
+    ]))));
+  }
+}
+
+// ---------- Manga ----------
+
+class MangaListPage extends StatefulWidget {
+  const MangaListPage({super.key});
+  @override State<MangaListPage> createState() => _MangaListPageState();
+}
+
+class _MangaListPageState extends State<MangaListPage> {
+  List items = [];
+  bool loading = true, err = false;
+  int page = 1;
+  String q = '';
+  final ctrl = TextEditingController();
+
+  @override void initState() { super.initState(); _load(); }
+  Future<void> _load({bool next = false}) async {
+    if (loading && next) return;
+    setState(() { loading = true; err = false; });
+    try {
+      final l = q.isNotEmpty ? await mangaSearch(q) : await mangaLatest(page);
+      if (!mounted) return;
+      setState(() {
+        items = next ? [...items, ...l.where((x) => !items.any((y) => '${y['slug']}' == '${x['slug']}'))] : l;
+        loading = false;
+      });
+    } catch (_) { if (mounted) setState(() { loading = false; err = true; }); }
+  }
+
+  Widget rowCard(Map m) {
+    final k = EvelynColors.of(context);
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MangaDetailPage(slug: '${m['slug']}'))),
+      child: Glass(radius: 10, pad: const EdgeInsets.all(6), child: Row(children: [
+        coverBox(m['cover'], 56), const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${m['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: k.fg)),
+          if (m['latestChapter'] != null)
+            Text('Ch. ${m['latestChapter']}', style: TextStyle(color: k.sub, fontSize: 12)),
+        ])),
+      ])));
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final w = (MediaQuery.of(c).size.width - 32 - 10) / 2;
+    return Scaffold(body: Stack(children: [
+      const Positioned.fill(child: Backdrop()),
+      SafeArea(child: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(8, 4, 16, 8), child: Row(children: [
+          IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(c).pop()),
+          Expanded(child: TextField(controller: ctrl,
+            decoration: InputDecoration(hintText: 'Cari manga...', isDense: true,
+              prefixIcon: const Icon(Icons.search_rounded), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              contentPadding: const EdgeInsets.symmetric(vertical: 10)),
+            onSubmitted: (s) { q = s.trim(); page = 1; _load(); })),
+        ])),
+        Expanded(child: err
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.cloud_off_rounded), const SizedBox(height: 8),
+              Text('Gagal memuat', style: _subtle(c)),
+              TextButton(onPressed: _load, child: const Text('Coba lagi'))]))
+          : NotificationListener<ScrollNotification>(onNotification: (n) {
+              if (n.metrics.pixels > n.metrics.maxScrollExtent - 400 && !loading && q.isEmpty) { page++; _load(next: true); }
+              return false;
+            }, child: GridView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 400, childAspectRatio: 2.6, mainAxisSpacing: 10, crossAxisSpacing: 10),
+              itemCount: items.length + (loading ? 2 : 0),
+              itemBuilder: (_, i) {
+                if (i >= items.length) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+                return SizedBox(width: w, child: rowCard(items[i]));
+              }))),
+      ])),
+    ]));
+  }
+}
+
+class MangaDetailPage extends StatefulWidget {
+  final String slug;
+  const MangaDetailPage({super.key, required this.slug});
+  @override State<MangaDetailPage> createState() => _MangaDetailPageState();
+}
+
+class _MangaDetailPageState extends State<MangaDetailPage> {
+  Map? m; List chaps = []; bool loading = true, err = false;
+  @override void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    setState(() { loading = true; err = false; });
+    try {
+      final (it, ch) = await mangaDetail(widget.slug);
+      if (!mounted) return;
+      setState(() { m = it; chaps = ch.reversed.toList(); loading = false; });
+    } catch (_) { if (mounted) setState(() { loading = false; err = true; }); }
+  }
+  @override
+  Widget build(BuildContext c) {
+    final k = EvelynColors.of(c);
+    return Scaffold(body: Stack(children: [
+      const Positioned.fill(child: Backdrop()),
+      SafeArea(child: loading
+        ? const Center(child: CircularProgressIndicator())
+        : err ? Center(child: TextButton(onPressed: _load, child: const Text('Gagal memuat — coba lagi'))) : Column(children: [
+          Row(children: [
+            IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(c).pop()),
+            Expanded(child: Text('${m?['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          ]),
+          Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              coverBox(m?['cover'], 110), const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if ('${m?['author']}' != '') Text('${m?['author']}', style: _subtle(c)),
+                if ('${m?['synopsis']}' != '') Padding(padding: const EdgeInsets.only(top: 6),
+                  child: Text('${m?['synopsis']}', style: TextStyle(color: k.sub, fontSize: 12, height: 1.4),
+                    maxLines: 6, overflow: TextOverflow.ellipsis)),
+              ])),
+            ]),
+            const SizedBox(height: 16),
+            Text('CHAPTER (${chaps.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: k.sub)),
+            const SizedBox(height: 8),
+            for (final ch in chaps.take(200)) Padding(padding: const EdgeInsets.only(bottom: 8), child: GestureDetector(
+              onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => ReaderPage(slug: widget.slug, ch: Map.from(ch)))),
+              child: Glass(radius: 10, pad: const EdgeInsets.all(10), child: Row(children: [
+                Expanded(child: Text('${ch['title'] ?? 'Chapter ${ch['chapter'] ?? ''}'}',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: k.fg), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                const Icon(Icons.chevron_right_rounded),
+              ])))),
+            if (chaps.length > 200) Padding(padding: const EdgeInsets.only(top: 4),
+              child: Text('Hanya 200 chapter terakhir yang ditampilkan.', style: _subtle(c))),
+          ])),
+        ])),
+    ]));
+  }
+}
+
+class ReaderPage extends StatefulWidget {
+  final String slug; final Map ch;
+  const ReaderPage({super.key, required this.slug, required this.ch});
+  @override State<ReaderPage> createState() => _ReaderPageState();
+}
+
+class _ReaderPageState extends State<ReaderPage> {
+  List pages = []; bool loading = true; String err = '';
+  @override void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final p = await mangaPages(widget.slug, '${widget.ch['chapter'] ?? ''}');
+      if (!mounted) return;
+      if (p.isEmpty) throw 'Halaman tidak ditemukan';
+      setState(() { pages = p; loading = false; });
+    } catch (e) { if (mounted) setState(() { loading = false; err = '$e'; }); }
+  }
+  @override
+  Widget build(BuildContext c) {
+    return Scaffold(backgroundColor: Colors.black, body: SafeArea(child: Column(children: [
+      Row(children: [
+        IconButton(icon: const Icon(Icons.arrow_back_rounded, color: Colors.white), onPressed: () => Navigator.of(c).pop()),
+        Expanded(child: Text(widget.ch['title'] ?? '', style: const TextStyle(color: Colors.white),
+          maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ]),
+      Expanded(child: loading
+        ? const Center(child: CircularProgressIndicator())
+        : err.isNotEmpty
+          ? Center(child: Text(err, style: const TextStyle(color: Colors.white54)))
+          : ListView.builder(itemCount: pages.length,
+              itemBuilder: (_, i) => Padding(padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Image.network('${pages[i]}', fit: BoxFit.fitWidth,
+                  loadingBuilder: (_, ch, p) => p == null ? ch : const SizedBox(height: 300, child: Center(child: CircularProgressIndicator(strokeWidth: 2))))))),
+    ])));
+  }
+}
