@@ -183,7 +183,8 @@ class _AnimeHomePageState extends State<AnimeHomePage> {
   }
 
   @override
-  Widget build(BuildContext c) => ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 150), children: [
+  Widget build(BuildContext c) => RefreshIndicator(onRefresh: _load, child: ListView(
+    physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 0, 16, 150), children: [
     Padding(padding: const EdgeInsets.only(top: 14, bottom: 8), child: Row(children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Mode Anime', style: TextStyle(fontSize: 13, color: EvelynColors.of(c).sub)),
@@ -196,10 +197,21 @@ class _AnimeHomePageState extends State<AnimeHomePage> {
     ])),
     // Hero: riwayat terakhir, fallback featured dari Popular
     if (hist.isNotEmpty)
-      GestureDetector(onTap: () => _resume(Map.from(hist[0])), child: heroCard(Map.from(hist[0])))
+      GestureDetector(onTap: () => _resume(Map.from(hist[0])), child: SizedBox(height: 196, child: heroCard(Map.from(hist[0]))))
     else if (popular.isNotEmpty)
-      heroCard(Map.from(popular.first), fromHist: false),
+      SizedBox(height: 196, child: heroCard(Map.from(popular.first), fromHist: false)),
     if (hist.length > 1) _section(c, 'Continue Watching', hist.skip(1).map((h) => histCard(Map.from(h))).toList()),
+    if (loaded && latest.isEmpty && popular.isEmpty && manhwa.isEmpty && hist.isEmpty)
+      Padding(padding: const EdgeInsets.only(top: 48), child: Center(child: Column(children: [
+        Icon(Icons.cloud_off_rounded, size: 44, color: EvelynColors.of(c).sub),
+        const SizedBox(height: 12),
+        Text('Gagal memuat konten', style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 14)),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh_rounded), label: const Text('Coba lagi')),
+      ]))),
+    if (loaded && latest.isEmpty && popular.isEmpty && manhwa.isEmpty && hist.isNotEmpty)
+      Padding(padding: const EdgeInsets.only(top: 32), child: Center(child: Text('Konten belum tersedia',
+        style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 13)))),
     if (!loaded) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
     if (latest.isNotEmpty) carousel('Anime Terbaru', latest, (a) => animeCard(a, c,
       onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => AnimeDetailPage(slug: '${a['slug']}'))))),
@@ -208,7 +220,7 @@ class _AnimeHomePageState extends State<AnimeHomePage> {
     if (manhwa.isNotEmpty) carousel('Manga Update', manhwa.take(12).toList(), (m) => mangaCard(m, c,
       onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => MangaDetailPage(slug: '${m['slug']}'))))),
     const SizedBox(height: 16),
-  ]);
+  ]));
 }
 
 Widget _section(BuildContext c, String t, List<Widget> cards) => Column(
