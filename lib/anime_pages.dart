@@ -9,7 +9,7 @@ import 'main.dart' show Glass, Backdrop, switchMode, token, store;
 import 'theme.dart';
 import 'playlists.dart' show coverBox;
 import 'anime_api.dart';
-import 'watch_history.dart' show saveWatchHist, watchHistForHome, removeWatchHist;
+import 'watch_history.dart' show saveWatchHist, watchHistForHome, removeWatchHist, loadWatchHist;
 
 String fmtDur(Duration d) {
   final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -17,6 +17,18 @@ String fmtDur(Duration d) {
   final h = d.inHours;
   return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
+
+/// Poster rasio 2:3 dengan loading & error fallback.
+Widget posterBox(String? url, double width, {double radius = 12}) => ClipRRect(
+  borderRadius: BorderRadius.circular(radius),
+  child: url != null && '$url'.isNotEmpty
+    ? Image.network('$url', width: width, height: width * 1.5, fit: BoxFit.cover,
+        loadingBuilder: (_, child, p) => p == null ? child : Container(width: width, height: width * 1.5,
+          color: Colors.white.withOpacity(0.06), child: const Center(child: CircularProgressIndicator(strokeWidth: 2))),
+        errorBuilder: (_, __, ___) => Container(width: width, height: width * 1.5, color: Colors.white.withOpacity(0.06),
+          child: Icon(Icons.movie_outlined, color: Colors.white24, size: width / 3)))
+    : Container(width: width, height: width * 1.5, color: Colors.white.withOpacity(0.06),
+        child: Icon(Icons.movie_outlined, color: Colors.white24, size: width / 3)));
 
 TextStyle _subtle(BuildContext c) => TextStyle(color: EvelynColors.of(c).sub, fontSize: 13);
 
@@ -74,6 +86,46 @@ class _AnimeHomePageState extends State<AnimeHomePage> {
     try { final x = await animePopular(1); if (mounted) setState(() => popular = x); } catch (_) {}
     try { final x = await mangaLatest(1); if (mounted) setState(() => manhwa = x); } catch (_) {}
     if (mounted) setState(() => loaded = true);
+  }
+
+  // Hero: riwayat terakhir (Continue Watching) atau featured dari Popular.
+  Widget heroCard(Map h, {bool fromHist = true}) {
+    final k = EvelynColors.of(context);
+    final pos = (h['posMs'] ?? 0) as int, dur = (h['durMs'] ?? 0) as int;
+    final p = dur > 0 ? (pos / dur).clamp(0.0, 1.0) : 0.0;
+    return Glass(radius: 20, child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(padding: const EdgeInsets.all(12), child: posterBox(h['cover'], 96)),
+      Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(fromHist ? 'CONTINUE WATCHING' : 'FEATURED',
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5, color: k.sub)),
+          const SizedBox(height: 6),
+          Text('${h['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, height: 1.15)),
+          const SizedBox(height: 2),
+          Text(fromHist ? 'Episode ${h['epNumber'] ?? ''}' : '${h['type'] ?? ''}${'${h['year'] ?? ''}'.isNotEmpty ? ' • ${h['year']}' : ''}',
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: k.sub, fontSize: 12.5)),
+          if (fromHist) ...[
+            const Spacer(),
+            ClipRRect(borderRadius: BorderRadius.circular(99), child: LinearProgressIndicator(
+              value: p, minHeight: 4, backgroundColor: Colors.white.withOpacity(0.15),
+              valueColor: AlwaysStoppedAnimation(k.fg))),
+            const SizedBox(height: 6),
+            Text('${fmtDur(Duration(milliseconds: pos))} / ${fmtDur(Duration(milliseconds: dur))}',
+              style: TextStyle(color: k.sub, fontSize: 11)),
+          ],
+          const Spacer(),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: k.fg, foregroundColor: Colors.black,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            onPressed: () => fromHist ? _resume(h) :
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnimeDetailPage(slug: '${h['slug']}'))),
+            icon: const Icon(Icons.play_arrow_rounded, size: 20),
+            label: Text(fromHist ? 'Lanjut Tonton' : 'Tonton Sekarang')),
+        ]))),
+    ]));
   }
 
   Widget bigCard(IconData i, String t, String s, VoidCallback f) {
@@ -139,16 +191,15 @@ class _AnimeHomePageState extends State<AnimeHomePage> {
       ])),
       IconButton(icon: const Icon(Icons.music_note_rounded), tooltip: 'Kembali ke Musik',
         onPressed: () => switchMode('music')),
+      IconButton(icon: const Icon(Icons.search_rounded), tooltip: 'Cari',
+        onPressed: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const ExplorePage()))),
     ])),
-    // Search bar -> Explore
-    GestureDetector(onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const ExplorePage())),
-      child: Glass(radius: 16, pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(children: [
-          Icon(Icons.search_rounded, color: EvelynColors.of(c).sub),
-          const SizedBox(width: 10),
-          Text('Search anime and manga', style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 14)),
-        ]))),
-    if (hist.isNotEmpty) _section(c, 'Continue Watching', hist.map((h) => histCard(Map.from(h))).toList()),
+    // Hero: riwayat terakhir, fallback featured dari Popular
+    if (hist.isNotEmpty)
+      GestureDetector(onTap: () => _resume(Map.from(hist[0])), child: heroCard(Map.from(hist[0])))
+    else if (popular.isNotEmpty)
+      heroCard(Map.from(popular.first), fromHist: false),
+    if (hist.length > 1) _section(c, 'Continue Watching', hist.skip(1).map((h) => histCard(Map.from(h))).toList()),
     if (!loaded) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
     if (latest.isNotEmpty) carousel('Anime Terbaru', latest, (a) => animeCard(a, c,
       onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => AnimeDetailPage(slug: '${a['slug']}'))))),
@@ -256,58 +307,142 @@ class AnimeDetailPage extends StatefulWidget {
 }
 
 class _AnimeDetailPageState extends State<AnimeDetailPage> {
-  Map? a; List eps = []; bool loading = true, err = false;
+  Map? a; List eps = []; bool loading = true, err = false, open = false, asc = true;
+  Set<String> watched = {};
   int get _openEpIdx => eps.indexWhere((e) => '${e['slug'] ?? e['number']}' == widget.openEpSlug);
+
   @override void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     setState(() { loading = true; err = false; });
     try {
       final (it, e) = await animeDetail(widget.slug);
+      final h = await loadWatchHist();
+      final w = <String>{
+        for (final x in h) if (x is Map && '${x['slug']}' == widget.slug) '${x['epSlug']}'
+      };
       if (!mounted) return;
-      setState(() { a = it; eps = e; loading = false; });
+      setState(() { a = it; eps = e; watched = w; loading = false; });
     } catch (_) { if (mounted) setState(() { loading = false; err = true; }); }
   }
+
+  List get _eps => asc ? eps : eps.reversed.toList();
+
+  void _openWatch(int idx) {
+    final e = _eps[idx];
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => WatchPage(
+      anime: a!, eps: eps, index: eps.indexOf(e),
+      startPos: '${e['slug'] ?? e['number']}' == widget.openEpSlug && eps.indexOf(e) == _openEpIdx ? widget.startPos : 0)));
+  }
+
   @override
   Widget build(BuildContext c) {
     final k = EvelynColors.of(c);
+    final epsShown = _eps;
     return Scaffold(body: Stack(children: [
       const Positioned.fill(child: Backdrop()),
       SafeArea(child: loading
         ? const Center(child: CircularProgressIndicator())
-        : err ? Center(child: TextButton(onPressed: _load, child: const Text('Gagal memuat — coba lagi'))) : Column(children: [
-          Row(children: [
-            IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(c).pop()),
-            Expanded(child: Text('${a?['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-          ]),
-          Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              coverBox(a?['cover'], 110), const SizedBox(width: 14),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if ('${a?['status']}' != '') Text('${a?['status']}'.toUpperCase(),
-                  style: TextStyle(color: k.sub, fontSize: 11, fontWeight: FontWeight.w700)),
-                if ('${a?['year']}' != '') Padding(padding: const EdgeInsets.only(top: 2), child: Text('${a?['year']}', style: _subtle(c))),
-                if ('${a?['synopsis']}' != '') Padding(padding: const EdgeInsets.only(top: 6),
-                  child: Text('${a?['synopsis']}', style: TextStyle(color: k.sub, fontSize: 12, height: 1.4),
-                    maxLines: 6, overflow: TextOverflow.ellipsis)),
+        : err ? Center(child: TextButton(onPressed: _load, child: const Text('Gagal memuat — coba lagi')))
+        : ListView(padding: EdgeInsets.zero, children: [
+            // ---- Header sinematik ----
+            Stack(children: [
+              if ('${a?['cover'] ?? ''}' != '')
+                SizedBox(height: 280, width: double.infinity, child: Image.network('${a?['cover']}',
+                  fit: BoxFit.cover,
+                  loadingBuilder: (_, child, p) => p == null ? child : Container(height: 280, color: Colors.white.withOpacity(0.06)),
+                  errorBuilder: (_, __, ___) => Container(height: 280, color: Colors.white.withOpacity(0.06)))),
+              Positioned.fill(child: Container(height: 280, decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                  colors: [Colors.black.withOpacity(0.45), Colors.transparent, Colors.black.withOpacity(0.9)])))),
+              Positioned(left: 0, top: 0, right: 0, child: Row(children: [
+                IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(c).pop()),
+                const Spacer(),
+              ])),
+              Positioned(left: 16, right: 16, bottom: 14, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if ('${a?['status']}' != '')
+                  Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(color: Colors.white.withOpacity(0.15), borderRadius: BorderRadius.circular(99)),
+                    child: Text('${a?['status']}'.toUpperCase(),
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1))),
+                const SizedBox(height: 8),
+                Text('${a?['title'] ?? ''}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, height: 1.15)),
+                const SizedBox(height: 4),
+                Text([if ('${a?['year']}' != '') '${a?['year']}', if (eps.isNotEmpty) '${eps.length} episode']
+                  .join(' • '), style: TextStyle(color: Colors.white70, fontSize: 13)),
               ])),
             ]),
-            const SizedBox(height: 16),
-            Text('EPISODE (${eps.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: k.sub)),
+            // ---- Tombol aksi ----
+            Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: Row(children: [
+              Expanded(child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: k.fg, foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                onPressed: eps.isEmpty ? null : () => _openWatch(0),
+                icon: const Icon(Icons.play_arrow_rounded), label: const Text('Tonton', style: TextStyle(fontWeight: FontWeight.w800)))),
+              const SizedBox(width: 10),
+              _iconAction(c, Icons.refresh_rounded, 'Muat ulang', _load),
+            ])),
+            // ---- Synopsis (expand/collapse) ----
+            if ('${a?['synopsis'] ?? ''}' != '')
+              Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('SINOPSIS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: k.sub)),
+                const SizedBox(height: 6),
+                GestureDetector(onTap: () => setState(() => open = !open), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${a?['synopsis']}', maxLines: open ? null : 3, overflow: open ? null : TextOverflow.ellipsis,
+                    style: TextStyle(color: k.sub, fontSize: 13, height: 1.45)),
+                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Text(open ? 'Sembunyikan' : 'Selengkapnya', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: k.fg.withOpacity(0.8))),
+                    Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: k.fg.withOpacity(0.8)),
+                  ]),
+                ])),
+              ])),
+            // ---- Episodes ----
+            Padding(padding: const EdgeInsets.fromLTRB(16, 20, 16, 0), child: Row(children: [
+              Expanded(child: Text('EPISODE${eps.isEmpty ? '' : ' (${eps.length})'}',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: k.sub))),
+              if (eps.length > 1) _iconAction(c, asc ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                asc ? 'Urut: 1 dulu' : 'Urut: terakhir dulu', () => setState(() => asc = !asc)),
+            ])),
             const SizedBox(height: 8),
-            for (var ei = 0; ei < eps.length; ei++) Padding(padding: const EdgeInsets.only(bottom: 8), child: GestureDetector(
-              onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => WatchPage(
-                anime: a!, eps: eps, index: ei,
-                startPos: '${eps[ei]['slug'] ?? eps[ei]['number']}' == widget.openEpSlug && ei == _openEpIdx ? widget.startPos : 0))),
-              child: Glass(radius: 10, pad: const EdgeInsets.all(10), child: Row(children: [
-                Expanded(child: Text('${eps[ei]['title'] ?? 'Episode ${eps[ei]['number'] ?? ''}'}',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: k.fg), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                const Icon(Icons.play_arrow_rounded),
-              ])))),
+            if (eps.isEmpty)
+              Padding(padding: const EdgeInsets.all(16), child: Text('Belum ada episode.', style: _subtle(c)))
+            else
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(children: [
+                  for (var i = 0; i < epsShown.length; i++) Padding(padding: const EdgeInsets.only(bottom: 8),
+                    child: GestureDetector(
+                      onTap: () => _openWatch(i),
+                      child: Glass(radius: 12, pad: const EdgeInsets.all(8), child: Row(children: [
+                        Stack(children: [
+                          ClipRRect(borderRadius: BorderRadius.circular(8),
+                            child: Image.network('${epsShown[i]['thumbnail'] ?? a?['cover']}', width: 74, height: 46, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(width: 74, height: 46, color: Colors.white.withOpacity(0.08),
+                                child: const Icon(Icons.movie_outlined, size: 20, color: Colors.white24)))),
+                          if (watched.contains('${epsShown[i]['slug'] ?? epsShown[i]['number']}'))
+                            Positioned.fill(child: Container(width: 74, height: 46,
+                              color: Colors.black.withOpacity(0.55),
+                              child: const Icon(Icons.check_rounded, color: Colors.white, size: 20))),
+                        ]),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Episode ${epsShown[i]['number'] ?? i + 1}',
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: k.fg)),
+                          if ('${epsShown[i]['title'] ?? ''}' != '' &&
+                              '${epsShown[i]['title']}' != 'Episode ${epsShown[i]['number'] ?? ''}' &&
+                              '${epsShown[i]['title']}' != '${a?['title']} Episode ${epsShown[i]['number'] ?? ''}')
+                            Padding(padding: const EdgeInsets.only(top: 2), child: Text('${epsShown[i]['title']}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: k.sub, fontSize: 12))),
+                        ])),
+                        Icon(Icons.play_arrow_rounded, color: k.sub),
+                      ])))),
+                ])),
+            const SizedBox(height: 24),
           ])),
-        ])),
     ]));
   }
+
+  Widget _iconAction(BuildContext c, IconData i, String tip, VoidCallback f) => IconButton(
+    icon: Icon(i, size: 22), tooltip: tip, onPressed: f,
+    style: IconButton.styleFrom(backgroundColor: Colors.white.withOpacity(0.08), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))));
 }
 
 class WatchPage extends StatefulWidget {
