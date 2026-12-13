@@ -20,6 +20,7 @@ import 'l10n.dart';
 import 'deeplink.dart';
 import 'social_page.dart';
 import 'streak.dart';
+import 'anime_pages.dart';
 
 const apiUrl = 'https://api.evelynn.biz.id';
 const webClientId = '566999742869-ua2ik829kklo293mfvu123t8h4j7kliv.apps.googleusercontent.com';
@@ -38,6 +39,13 @@ Future<void> postJ(String p, Map b) async {
 }
 
 final likedIds = ValueNotifier<Set<String>>({});
+
+// Mode app: 'music' (default) atau 'anime' — disimpan lokal, dipakai saat dibuka lagi.
+final appMode = ValueNotifier<String>('music');
+Future<void> switchMode(String m) async {
+  appMode.value = m;
+  try { await store.write(key: 'mode', value: m); } catch (_) {}
+}
 Future<void> loadLiked() async {
   try {
     final x = await getJ('/liked/ids');
@@ -277,7 +285,7 @@ class Backdrop extends StatelessWidget {
 class Gate extends StatefulWidget { const Gate({super.key}); @override State<Gate> createState() => _G(); }
 class _G extends State<Gate> {
   bool? ok; String? busy;
-  @override void initState() { super.initState(); check(); }
+  @override void initState() { super.initState(); check(); store.read(key: 'mode').then((v) { if (v == 'anime') appMode.value = 'anime'; }); }
   Future<void> check() async {
     if (token.isEmpty) return setState(() => ok = false);
     try {
@@ -395,9 +403,11 @@ class _S extends State<Shell> {
   @override
   Widget build(BuildContext c) => Scaffold(body: Stack(children: [
     const Positioned.fill(child: Backdrop()),
-    Positioned.fill(child: SafeArea(bottom: false, child: NotificationListener<ScrollNotification>(onNotification: onScroll, child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), children: [
-      const Keep(HomePage()), const Keep(PlaylistsPage()), Keep(SettingsPage(onLogout: widget.onLogout)),
-    ])))),
+    Positioned.fill(child: SafeArea(bottom: false, child: AnimatedBuilder(animation: appMode, builder: (_, __) => NotificationListener<ScrollNotification>(onNotification: onScroll, child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), children: [
+      ...appMode.value == 'anime'
+        ? [const Keep(AnimeHomePage()), const Keep(MangaListPage()), Keep(SettingsPage(onLogout: widget.onLogout))]
+        : [const Keep(HomePage()), const Keep(PlaylistsPage()), Keep(SettingsPage(onLogout: widget.onLogout))],
+    ]))))),
     Positioned(left: 0, right: 0, bottom: 0, child: SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, children: [
       AnimatedBuilder(animation: Listenable.merge([ThemePrefs.accentOn, ThemePrefs.accent]), builder: (_, __) => Column(mainAxisSize: MainAxisSize.min, children: [
         MiniPlayer(),
@@ -412,11 +422,17 @@ const Curve _lead = Cubic(0.3, 1.35, 0.5, 1.0);
 class GlassNav extends StatefulWidget {
   final int index; final ValueChanged<int> onChange; final bool compact;
   const GlassNav({super.key, required this.index, required this.onChange, this.compact = false});
-  static const items = [
+  static const musicItems = [
     (Icons.home_outlined, Icons.home_rounded, 'Home'),
     (Icons.library_music_outlined, Icons.library_music_rounded, 'Playlist'),
     (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
+  static const animeItems = [
+    (Icons.play_circle_outline_rounded, Icons.play_circle_rounded, 'Anime'),
+    (Icons.menu_book_outlined, Icons.menu_book_rounded, 'Manga'),
+    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
+  ];
+  List get items => appMode.value == 'anime' ? animeItems : musicItems;
   @override State<GlassNav> createState() => _GN();
 }
 class _GN extends State<GlassNav> {
@@ -438,7 +454,7 @@ class _GN extends State<GlassNav> {
   Widget build(BuildContext c) {
     final col = EvelynColors.of(c);
     final fg = col.fg;
-    final items = GlassNav.items;
+    final items = widget.items;
     final on = EvelynTheme.navActive(fg);
     final off = fg.withOpacity(0.6);
     final still = MediaQuery.of(c).disableAnimations;

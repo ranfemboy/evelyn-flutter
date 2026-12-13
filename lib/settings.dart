@@ -190,6 +190,13 @@ class _ST extends State<SettingsPage> {
     return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 150), children: [
       h1(c.t('settings')),
       profileCard(c),
+      section(c, 'Mode'),
+      group(c, [
+        row(c, appMode.value == 'anime' ? Icons.music_note_rounded : Icons.play_circle_outline_rounded,
+          appMode.value == 'anime' ? 'Kembali ke Musik' : 'Masuk ke Anime',
+          onTap: () => switchMode(appMode.value == 'anime' ? 'music' : 'anime'),
+          trailing: Icon(Icons.chevron_right_rounded, color: sub)),
+      ]),
       section(c, c.t('s_appearance')),
       group(c, [themeRow(c)]),
       section(c, 'Tema'),
