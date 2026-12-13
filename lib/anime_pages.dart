@@ -2,7 +2,7 @@
 // carousel SongCard-like (thumbnail + judul), Glass, hitam-putih.
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'main.dart' show Glass, Backdrop, switchMode;
+import 'main.dart' show Glass, Backdrop, switchMode, token;
 import 'theme.dart';
 import 'playlists.dart' show coverBox;
 import 'anime_api.dart';
