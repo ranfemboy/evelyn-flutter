@@ -11,6 +11,11 @@ Future<List> animeLatest(int page) async {
   return (x is Map && x['items'] is List) ? x['items'] : [];
 }
 
+Future<List> animePopular(int page) async {
+  final x = await _j('/anime/popular?page=$page');
+  return (x is Map && x['items'] is List) ? x['items'] : [];
+}
+
 Future<List> animeSearch(String q) async {
   if (q.trim().isEmpty) return [];
   final x = await _j('/anime/search?q=${Uri.encodeComponent(q.trim())}');
@@ -36,8 +41,8 @@ Future<List> animeStream(String slug, String epSlug) async {
 
 // ---------- Manga ----------
 
-Future<List> mangaLatest(int page) async {
-  final x = await _j('/manga/latest?page=$page');
+Future<List> mangaLatest(int page, {String tipe = 'manhwa', String orderby = 'modified'}) async {
+  final x = await _j('/manga/latest?page=$page&tipe=$tipe&orderby=$orderby');
   return (x is Map && x['items'] is List) ? x['items'] : [];
 }
 

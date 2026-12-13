@@ -569,7 +569,7 @@ class _GN extends State<GlassNav> {
                       child: Icon(i == shown ? items[i].$2 : items[i].$1, size: 24,
                         color: i == shown ? on : off)),
                     if (!widget.compact) const SizedBox(height: 3),
-                    if (!widget.compact) Text(c.t('nav_${items[i].$3.toLowerCase()}'), style: TextStyle(
+                    if (!widget.compact) Text(_navLabel(c, items[i].$3), style: TextStyle(
                       fontSize: 11, fontWeight: i == shown ? FontWeight.w700 : FontWeight.w600,
                       color: i == shown ? on : off)),
                   ])),
@@ -578,6 +578,13 @@ class _GN extends State<GlassNav> {
         })),
       ])));
   }
+}
+
+/// Label nav: pakai terjemahan kalau key-nya ada, kalau tidak tampilkan nama menu langsung.
+/// Ini akar perbaikan label 'nav_anime'/'nav_manga' yang muncul mentah.
+String _navLabel(BuildContext c, String label) {
+  final t = c.t('nav_${label.toLowerCase()}');
+  return t.startsWith('nav_') ? label : t;
 }
 
 Widget h1(String t) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 12),
