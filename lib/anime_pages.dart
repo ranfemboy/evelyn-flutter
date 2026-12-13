@@ -1000,69 +1000,133 @@ class _MangaListPageState extends State<MangaListPage> {
   List items = [];
   bool loading = true, err = false;
   int page = 1;
-  String q = '';
+  String q = '', tipe = 'manhwa', sort = 'latest';
   final ctrl = TextEditingController();
+  final focus = FocusNode();
+  Timer? deb;
 
-  @override void initState() { super.initState(); _load(); }
+  @override void initState() { super.initState(); ctrl.addListener(_onType); _load(); }
+  @override void dispose() { deb?.cancel(); ctrl.dispose(); focus.dispose(); super.dispose(); }
+
+  void _onType() {
+    deb?.cancel();
+    deb = Timer(const Duration(milliseconds: 450), () { _reload(); });
+  }
+
+  void _reload() { setState(() { page = 1; }); _load(); }
+
   Future<void> _load({bool next = false}) async {
     if (loading && next) return;
     setState(() { loading = true; err = false; });
     try {
-      final l = q.isNotEmpty ? await mangaSearch(q) : await mangaLatest(page);
+      final l = q.isNotEmpty
+        ? await mangaSearch(q)
+        : await mangaLatest(page, tipe: tipe, orderby: sort == 'popular' ? 'popular' : 'modified');
       if (!mounted) return;
+      List l2 = l;
+      if (sort == 'az') l2 = [...l]..sort((a, b) => '${a['title'] ?? ''}'.toLowerCase().compareTo('${b['title'] ?? ''}'.toLowerCase()));
       setState(() {
-        items = next ? [...items, ...l.where((x) => !items.any((y) => '${y['slug']}' == '${x['slug']}'))] : l;
+        items = next ? [...items, ...l2.where((x) => !items.any((y) => '${y['slug']}' == '${x['slug']}'))] : l2;
         loading = false;
       });
     } catch (_) { if (mounted) setState(() { loading = false; err = true; }); }
   }
 
+  // Card horizontal compact: cover proporsional kiri, info kanan.
   Widget rowCard(Map m) {
     final k = EvelynColors.of(context);
     return GestureDetector(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MangaDetailPage(slug: '${m['slug']}'))),
-      child: Glass(radius: 10, pad: const EdgeInsets.all(6), child: Row(children: [
-        coverBox(m['cover'], 56), const SizedBox(width: 10),
+      child: Glass(radius: 14, pad: const EdgeInsets.all(10), child: Row(children: [
+        ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network('${m['cover'] ?? ''}',
+          width: 64, height: 88, fit: BoxFit.cover,
+          loadingBuilder: (_, child, p) => p == null ? child : Container(width: 64, height: 88,
+            color: Colors.white.withOpacity(0.06)),
+          errorBuilder: (_, __, ___) => Container(width: 64, height: 88, color: Colors.white.withOpacity(0.06),
+            child: const Icon(Icons.menu_book_rounded, size: 22, color: Colors.white24)))),
+        const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${m['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: k.fg)),
+            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: k.fg, height: 1.2)),
           if (m['latestChapter'] != null)
-            Text('Ch. ${m['latestChapter']}', style: TextStyle(color: k.sub, fontSize: 12)),
+            Padding(padding: const EdgeInsets.only(top: 4), child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: Colors.white.withOpacity(0.1), borderRadius: BorderRadius.circular(99)),
+              child: Text('Ch. ${m['latestChapter']}', style: TextStyle(color: k.fg.withOpacity(0.85), fontSize: 11.5, fontWeight: FontWeight.w700)))),
+          if ('${m['type'] ?? ''}' != '' || (m['genres'] is List && (m['genres'] as List).isNotEmpty))
+            Padding(padding: const EdgeInsets.only(top: 4), child: Text([
+              if ('${m['type'] ?? ''}' != '') '${m['type']}',
+              if (m['genres'] is List && (m['genres'] as List).isNotEmpty) (m['genres'] as List).take(2).join(', '),
+            ].join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: k.sub, fontSize: 12))),
         ])),
+        Icon(Icons.chevron_right_rounded, color: k.sub, size: 22),
       ])));
+  }
+
+  Widget _chip(String label, bool on, VoidCallback f) {
+    final k = EvelynColors.of(context);
+    return GestureDetector(onTap: f, child: AnimatedContainer(duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+      decoration: BoxDecoration(color: on ? k.fg : Colors.white.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(99), border: Border.all(color: k.fg.withOpacity(on ? 1 : 0.25))),
+      child: Text(label, style: TextStyle(color: on ? Colors.black : k.fg,
+        fontSize: 12, fontWeight: on ? FontWeight.w800 : FontWeight.w600))));
   }
 
   @override
   Widget build(BuildContext c) {
-    final w = (MediaQuery.of(c).size.width - 32 - 10) / 2;
+    final k = EvelynColors.of(c);
     return Scaffold(body: Stack(children: [
       const Positioned.fill(child: Backdrop()),
       SafeArea(child: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(8, 4, 16, 8), child: Row(children: [
+        // Header: back + search bar dengan clear + active state
+        Padding(padding: const EdgeInsets.fromLTRB(8, 4, 16, 6), child: Row(children: [
           IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(c).pop()),
-          Expanded(child: TextField(controller: ctrl,
-            decoration: InputDecoration(hintText: 'Cari manga...', isDense: true,
-              prefixIcon: const Icon(Icons.search_rounded), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-              contentPadding: const EdgeInsets.symmetric(vertical: 10)),
-            onSubmitted: (s) { q = s.trim(); page = 1; _load(); })),
+          Expanded(child: AnimatedBuilder(animation: focus, builder: (_, __) => Container(decoration: BoxDecoration(
+            color: Colors.white.withOpacity(focus.hasFocus ? 0.14 : 0.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: k.fg.withOpacity(focus.hasFocus ? 0.5 : 0.2))),
+            child: TextField(controller: ctrl, focusNode: focus, onSubmitted: (_) => _reload(),
+              style: TextStyle(color: k.fg),
+              decoration: InputDecoration(hintText: 'Cari manga...', hintStyle: TextStyle(color: k.sub, fontSize: 14),
+                prefixIcon: Icon(Icons.search_rounded, color: k.sub, size: 20),
+                suffixIcon: ctrl.text.isEmpty ? null : IconButton(
+                  icon: Icon(Icons.close_rounded, color: k.sub, size: 20),
+                  onPressed: () { ctrl.clear(); focus.unfocus(); _reload(); }),
+                border: InputBorder.none, isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12)))))),
         ])),
+        // Filter & sort chips (scroll horizontal)
+        if (q.isEmpty) SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            for (final t in const [('Manga', 'manga'), ('Manhwa', 'manhwa'), ('Manhua', 'manhua'), ('All', 'manhwa')])
+              Padding(padding: const EdgeInsets.only(right: 8), child: _chip(t.$1, tipe == t.$2, () { setState(() => tipe = t.$2); _reload(); })),
+            const SizedBox(width: 6),
+            for (final so in const [('Terbaru', 'latest'), ('Populer', 'popular'), ('A-Z', 'az')])
+              Padding(padding: const EdgeInsets.only(right: 8), child: _chip(so.$1, sort == so.$2, () { setState(() => sort = so.$2); _reload(); })),
+          ])),
         Expanded(child: err
           ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.cloud_off_rounded), const SizedBox(height: 8),
-              Text('Gagal memuat', style: _subtle(c)),
+              Icon(Icons.cloud_off_rounded, size: 40, color: k.sub),
+              const SizedBox(height: 10), Text('Gagal memuat', style: _subtle(c)),
               TextButton(onPressed: _load, child: const Text('Coba lagi'))]))
-          : NotificationListener<ScrollNotification>(onNotification: (n) {
-              if (n.metrics.pixels > n.metrics.maxScrollExtent - 400 && !loading && q.isEmpty) { page++; _load(next: true); }
-              return false;
-            }, child: GridView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 400, childAspectRatio: 2.6, mainAxisSpacing: 10, crossAxisSpacing: 10),
-              itemCount: items.length + (loading ? 2 : 0),
-              itemBuilder: (_, i) {
-                if (i >= items.length) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-                return SizedBox(width: w, child: rowCard(items[i]));
-              }))),
+          : items.isEmpty && !loading && q.isNotEmpty
+            ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.search_off_rounded, size: 40, color: k.sub),
+                const SizedBox(height: 10), Text('Tidak ada manga untuk "${ctrl.text}"', style: _subtle(c))]))
+            : NotificationListener<ScrollNotification>(onNotification: (n) {
+                if (n.metrics.pixels > n.metrics.maxScrollExtent - 400 && !loading && q.isEmpty) { page++; _load(next: true); }
+                return false;
+              }, child: ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 140),
+                itemCount: items.length + (loading ? 2 : 0),
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (_, i) {
+                  if (i >= items.length) return const Center(child: Padding(padding: EdgeInsets.all(12),
+                    child: CircularProgressIndicator(strokeWidth: 2)));
+                  return rowCard(Map.from(items[i]));
+                }))),
       ])),
     ]));
   }
