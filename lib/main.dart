@@ -1,4 +1,4 @@
-import 'dart:io' show File;
+import 'dart:io' show File, Platform;
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -9,6 +9,7 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
+import 'package:window_manager/window_manager.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'playlists.dart';
 import 'player_page.dart';
@@ -217,6 +218,15 @@ Route fade(Widget w) => PageRouteBuilder(
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows) {
+    await windowManager.ensureInitialized();
+    const opts = WindowOptions(size: Size(1280, 800), minimumSize: Size(980, 640),
+      center: true, title: 'EVELYN', titleBarStyle: TitleBarStyle.normal);
+    await windowManager.waitUntilReadyToShow(opts, () async {
+      await windowManager.show();
+      await windowManager.focus();
+    });
+  }
   await JustAudioBackground.init(
       androidNotificationChannelId: 'id.my.ran.evelyn.audio',
       androidNotificationChannelName: 'EVELYN', androidNotificationOngoing: true);
@@ -420,20 +430,117 @@ class _S extends State<Shell> {
     loadLiked();
   }
   @override
-  Widget build(BuildContext c) => Scaffold(body: Stack(children: [
-    const Positioned.fill(child: Backdrop()),
-    Positioned.fill(child: SafeArea(bottom: false, child: AnimatedBuilder(animation: appMode, builder: (_, __) => NotificationListener<ScrollNotification>(onNotification: onScroll, child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), children: [
-      ...appMode.value == 'anime'
-        ? [const Keep(AnimeHomePage()), const Keep(MangaListPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))]
-        : [const Keep(HomePage()), const Keep(PlaylistsPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))],
-    ]))))),
-    Positioned(left: 0, right: 0, bottom: 0, child: SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, children: [
-      AnimatedBuilder(animation: Listenable.merge([ThemePrefs.accentOn, ThemePrefs.accent]), builder: (_, __) => Column(mainAxisSize: MainAxisSize.min, children: [
-        MiniPlayer(),
-        GlassNav(index: tab, onChange: go, compact: compact),
-      ])),
-    ]))),
-  ]));
+  Widget build(BuildContext c) {
+    final wide = MediaQuery.of(c).size.width >= 960;
+    return CallbackShortcuts(bindings: {
+      const SingleActivator(LogicalKeyboardKey.f11): () async {
+        final fs = await windowManager.isFullScreen();
+        await windowManager.setFullScreen(!fs);
+      },
+    }, child: Scaffold(body: Stack(children: [
+      const Positioned.fill(child: Backdrop()),
+      Positioned.fill(child: SafeArea(bottom: false, child: AnimatedBuilder(animation: appMode, builder: (_, __) => NotificationListener<ScrollNotification>(onNotification: onScroll, child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), physics: wide ? const NeverScrollableScrollPhysics() : null, children: [
+        ...appMode.value == 'anime'
+          ? [const Keep(AnimeHomePage()), const Keep(MangaListPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))]
+          : [const Keep(HomePage()), const Keep(PlaylistsPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))],
+      ]))))),
+      if (wide) ...[
+        // ===== Desktop: sidebar collapsible kiri + MiniPlayer di bawah konten =====
+        Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _DesktopSidebar(index: tab, onChange: go),
+          Expanded(child: Column(children: [
+            Expanded(child: PageView(controller: pc, physics: const NeverScrollableScrollPhysics(),
+              onPageChanged: (i) => setState(() => tab = i), children: [
+              ...appMode.value == 'anime'
+                ? [const Keep(AnimeHomePage()), const Keep(MangaListPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))]
+                : [const Keep(HomePage()), const Keep(PlaylistsPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))],
+            ])),
+            MiniPlayer(),
+          ])),
+        ]),
+      ] else
+        Positioned(left: 0, right: 0, bottom: 0, child: SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          AnimatedBuilder(animation: Listenable.merge([ThemePrefs.accentOn, ThemePrefs.accent]), builder: (_, __) => Column(mainAxisSize: MainAxisSize.min, children: [
+            MiniPlayer(),
+            GlassNav(index: tab, onChange: go, compact: compact),
+          ])),
+        ]))),
+    ])));
+  }
+}
+
+/// Sidebar desktop: collapsible (ikon saja <-> ikon+label), hover state,
+/// item = menu navigasi yang benar-benar ada (tanpa halaman dummy).
+class _DesktopSidebar extends StatefulWidget {
+  final int index; final ValueChanged<int> onChange;
+  const _DesktopSidebar({required this.index, required this.onChange});
+  @override State<_DesktopSidebar> createState() => _DesktopSidebarState();
+}
+class _DesktopSidebarState extends State<_DesktopSidebar> {
+  bool expanded = true;
+  @override
+  Widget build(BuildContext c) {
+    final k = EvelynColors.of(c);
+    final items = appMode.value == 'anime' ? GlassNav.animeItems : GlassNav.musicItems;
+    final w = expanded ? 210.0 : 72.0;
+    return MouseRegion(cursor: SystemMouseCursors.basic, child: AnimatedContainer(
+      duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic,
+      width: w, padding: EdgeInsets.symmetric(vertical: 12, horizontal: expanded ? 12 : 10),
+      decoration: BoxDecoration(color: Colors.black.withOpacity(0.55),
+        border: Border(right: BorderSide(color: k.fg.withOpacity(0.08)))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // Header: logo + tombol collapse
+        Row(children: [
+          Image.asset('assets/logo.png', width: 30, height: 30, fit: BoxFit.contain),
+          if (expanded) ...[
+            const SizedBox(width: 10),
+            Expanded(child: Text('EVELYN', style: serif(15, w: FontWeight.w800, ls: 3))),
+          ],
+          IconButton(icon: Icon(expanded ? PhosphorIconsRegular.caretLeft : PhosphorIconsRegular.caretRight,
+            size: 16, color: k.sub), onPressed: () => setState(() => expanded = !expanded)),
+        ]),
+        const SizedBox(height: 10),
+        for (var i = 0; i < items.length; i++) _item(items[i], i, k),
+        const Spacer(),
+        // Ganti mode Anime/Music (mengikuti appMode yang sudah ada)
+        InkWell(onTap: () => appMode.value = appMode.value == 'anime' ? 'music' : 'anime',
+          borderRadius: BorderRadius.circular(10),
+          child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            decoration: BoxDecoration(color: k.fg.withOpacity(0.06), borderRadius: BorderRadius.circular(10)),
+            child: Row(children: [
+              Icon(appMode.value == 'anime' ? PhosphorIconsRegular.musicNotes : PhosphorIconsRegular.playCircle,
+                size: 20, color: k.sub),
+              if (expanded) ...[
+                const SizedBox(width: 10),
+                Expanded(child: Text(appMode.value == 'anime' ? 'Ke Music' : 'Ke Anime',
+                  style: TextStyle(color: k.sub, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ],
+            ]))),
+      ])));
+  }
+
+  Widget _item((IconData, IconData, String) it, int i, k) {
+    final active = widget.index == i;
+    final ic = Padding(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+      child: Icon(active ? it.$2 : it.$1, size: 22, color: active ? k.fg : k.sub));
+    final row = Container(margin: const EdgeInsets.only(bottom: 4),
+      padding: EdgeInsets.symmetric(horizontal: expanded ? 8 : 0),
+      decoration: BoxDecoration(color: active ? k.fg.withOpacity(0.10) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10)),
+      child: expanded
+        ? Row(children: [
+            ic,
+            Expanded(child: Text(it.$3, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: active ? k.fg : k.sub, fontSize: 13.5,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500))),
+          ])
+        : Center(child: ic));
+    return MouseRegion(cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() {}),
+      child: Tooltip(message: it.$3, waitDuration: const Duration(milliseconds: 400),
+        child: InkWell(borderRadius: BorderRadius.circular(10), onTap: () => widget.onChange(i),
+          child: row)));
+  }
 }
 
 const Curve _lead = Cubic(0.3, 1.35, 0.5, 1.0);
