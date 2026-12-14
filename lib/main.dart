@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
@@ -10,6 +11,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'qr_login_desktop.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'playlists.dart';
@@ -34,12 +37,23 @@ String token = '';
 
 Map<String, String> get hdr => {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'};
 Future<dynamic> getJ(String p) async {
-  final r = await http.get(Uri.parse(apiUrl + p), headers: hdr);
-  if (r.statusCode == 401) throw '401';
-  return jsonDecode(r.body);
+  final sw = Stopwatch()..start();
+  try {
+    final r = await http.get(Uri.parse(apiUrl + p), headers: hdr).timeout(const Duration(seconds: 20));
+    if (kDebugMode) debugPrint('[API] GET $p -> ${r.statusCode} (${sw.elapsedMilliseconds}ms)');
+    if (r.statusCode == 401) throw '401';
+    if (r.statusCode >= 400) throw 'API ${r.statusCode}: $p';
+    return jsonDecode(r.body);
+  } catch (e) {
+    if (kDebugMode) debugPrint('[API] GET $p GAGAL: $e');
+    rethrow;
+  }
 }
 Future<void> postJ(String p, Map b) async {
-  try { await http.post(Uri.parse(apiUrl + p), headers: hdr, body: jsonEncode(b)); } catch (_) {}
+  try {
+    final r = await http.post(Uri.parse(apiUrl + p), headers: hdr, body: jsonEncode(b)).timeout(const Duration(seconds: 20));
+    if (kDebugMode) debugPrint('[API] POST $p -> ${r.statusCode}');
+  } catch (e) { if (kDebugMode) debugPrint('[API] POST $p GAGAL: $e'); }
 }
 
 final likedIds = ValueNotifier<Set<String>>({});
@@ -220,6 +234,7 @@ Route fade(Widget w) => PageRouteBuilder(
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (Platform.isWindows) {
+    VideoPlayerMediaKit.ensureInitialized(windows: true);
     await windowManager.ensureInitialized();
     const opts = WindowOptions(size: Size(1280, 800), minimumSize: Size(980, 640),
       center: true, title: 'EVELYN', titleBarStyle: TitleBarStyle.normal);
