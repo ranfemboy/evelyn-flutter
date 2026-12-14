@@ -39,13 +39,21 @@ jobs:
           cat >> android/gradle.properties <<'EOP'
           android.lintOptions.checkReleaseBuilds=false
           EOP
-          cat >> android/build.gradle.kts <<'EOK'
+          if [ -f android/build.gradle.kts ]; then cat >> android/build.gradle.kts <<'EOK'
           subprojects {
               tasks.configureEach {
                   if (name.startsWith("lintVital") || name.startsWith("lintAnalyze")) enabled = false
               }
           }
           EOK
+          else cat >> android/build.gradle <<'EOG'
+          subprojects {
+              tasks.configureEach {
+                  if (it.name.startsWith('lintVital') || it.name.startsWith('lintAnalyze')) it.enabled = false
+              }
+          }
+          EOG
+          fi
       - name: Build APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
