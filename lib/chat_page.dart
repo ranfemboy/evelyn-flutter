@@ -12,6 +12,9 @@ import 'playlists.dart';
 import 'social_page.dart' show avatarBox;
 import 'theme.dart';
 import 'stickers.dart';
+import 'global_chat.dart' show GlobalChatPage;
+import 'report_dialog.dart';
+import 'socket.dart';
 
 String _hm(dynamic v) {
   final t = DateTime.tryParse('$v')?.toLocal();
@@ -37,6 +40,8 @@ class _ChatListPageState extends State<ChatListPage> {
     super.initState();
     _load();
     _t = Timer.periodic(const Duration(seconds: 8), (_) => _load(silent: true));
+    LiveSocket.I.ensure();
+    LiveSocket.I.dm.stream.listen((m) { if (mounted) _load(silent: true); });
   }
 
   @override
@@ -44,6 +49,18 @@ class _ChatListPageState extends State<ChatListPage> {
     _t?.cancel();
     super.dispose();
   }
+
+  Widget _globalEntry(BuildContext c) => Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Glass(radius: 16, child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        leading: CircleAvatar(backgroundColor: EvelynColors.of(c).fg.withOpacity(0.15),
+          child: Icon(Icons.public_rounded, color: EvelynColors.of(c).fg, size: 22)),
+        title: const Text('Chat Global', style: TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Text('Satu ruang publik untuk semua pengguna', style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 12.5)),
+        trailing: Icon(Icons.chevron_right_rounded, color: EvelynColors.of(c).sub),
+        onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const GlobalChatPage())),
+      )));
 
   Future<void> _load({bool silent = false}) async {
     try {
@@ -80,10 +97,12 @@ class _ChatListPageState extends State<ChatListPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        itemCount: items.length,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 140),
+        itemCount: items.length + 1,
         itemBuilder: (_, i) {
-          final it = items[i] as Map;
+          if (i == 0) return _globalEntry(c) as Widget;
+          final i2 = i - 1;
+          final it = items[i2] as Map;
           final u = it['user'] is Map ? it['user'] as Map : <String, dynamic>{};
           final last = it['last'] is Map ? it['last'] as Map : <String, dynamic>{};
           final unread = it['unread'] is num ? (it['unread'] as num).toInt() : 0;
@@ -137,6 +156,11 @@ class _ChatPageState extends State<ChatPage> {
     super.initState();
     _fetch();
     _t = Timer.periodic(const Duration(seconds: 4), (_) => _fetch(silent: true));
+    LiveSocket.I.ensure();
+    LiveSocket.I.dm.stream.listen((m) {
+      if (!mounted) return;
+      if ('${m['thread_id']}' == widget.cid) _fetch(silent: true);
+    });
     _loadState();
     _loadWp();
   }
@@ -514,6 +538,15 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Future<void> _report(String? mid) async {
+    await showReportDialog(context,
+      auth: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      title: '${_nm(widget.user)}',
+      userId: '${widget.user['id']}', space: 'private', threadId: widget.cid,
+      messageId: (mid == null || mid.isEmpty) ? null : mid,
+      onDone: (m) async => _snack(m));
+  }
+
+  Future<void> _reportOld(String? mid) async {
     final reason = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(

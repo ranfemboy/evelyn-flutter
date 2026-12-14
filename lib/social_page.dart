@@ -6,6 +6,7 @@ import 'main.dart';
 import 'playlists.dart';
 import 'theme.dart';
 import 'chat_page.dart';
+import 'report_dialog.dart';
 
 Widget avatarBox(dynamic url, double r) {
   final u = url?.toString() ?? '';
@@ -220,6 +221,15 @@ class _UserPageState extends State<UserPage> {
           style: FilledButton.styleFrom(backgroundColor: k.fg, foregroundColor: k.bg, shape: const StadiumBorder()),
           onPressed: () => _msg(c),
           icon: const Icon(Icons.chat_bubble_rounded), label: const Text('Kirim pesan'))),
+      if (d['self'] != true) Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: TextButton.icon(
+          onPressed: () => showReportDialog(context,
+            auth: hdr, title: '${d['display_name'] ?? d['username'] ?? ''}',
+            userId: '${widget.id}', space: 'profile',
+            onDone: (m) async => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)))),
+          icon: Icon(Icons.flag_outlined, size: 18, color: k.sub),
+          label: Text('Laporkan pengguna', style: TextStyle(color: k.sub, fontSize: 13)))),
       const Text('Playlist', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
       if (pls.isEmpty) Padding(padding: const EdgeInsets.only(top: 12),
         child: Text('Belum ada playlist publik', style: TextStyle(color: k.sub))),

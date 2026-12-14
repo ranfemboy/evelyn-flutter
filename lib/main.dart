@@ -14,6 +14,7 @@ import 'playlists.dart';
 import 'player_page.dart';
 import 'profile.dart';
 import 'island.dart';
+import 'chat_page.dart';
 import 'settings.dart';
 import 'theme.dart';
 import 'l10n.dart';
@@ -405,8 +406,8 @@ class _S extends State<Shell> {
     const Positioned.fill(child: Backdrop()),
     Positioned.fill(child: SafeArea(bottom: false, child: AnimatedBuilder(animation: appMode, builder: (_, __) => NotificationListener<ScrollNotification>(onNotification: onScroll, child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), children: [
       ...appMode.value == 'anime'
-        ? [const Keep(AnimeHomePage()), const Keep(MangaListPage()), Keep(SettingsPage(onLogout: widget.onLogout))]
-        : [const Keep(HomePage()), const Keep(PlaylistsPage()), Keep(SettingsPage(onLogout: widget.onLogout))],
+        ? [const Keep(AnimeHomePage()), const Keep(MangaListPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))]
+        : [const Keep(HomePage()), const Keep(PlaylistsPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))],
     ]))))),
     Positioned(left: 0, right: 0, bottom: 0, child: SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, children: [
       AnimatedBuilder(animation: Listenable.merge([ThemePrefs.accentOn, ThemePrefs.accent]), builder: (_, __) => Column(mainAxisSize: MainAxisSize.min, children: [
@@ -425,11 +426,13 @@ class GlassNav extends StatefulWidget {
   static const musicItems = [
     (Icons.home_outlined, Icons.home_rounded, 'Home'),
     (Icons.library_music_outlined, Icons.library_music_rounded, 'Playlist'),
+    (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chat'),
     (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
   static const animeItems = [
     (Icons.play_circle_outline_rounded, Icons.play_circle_rounded, 'Anime'),
     (Icons.menu_book_outlined, Icons.menu_book_rounded, 'Manga'),
+    (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chat'),
     (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
   List get items => appMode.value == 'anime' ? animeItems : musicItems;
