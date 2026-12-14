@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'emoji.dart' show EmojiParser, EmojiText, showEmojiPicker, emojiStr;
 import 'owner_badge.dart' show ownerNameRow;
+import 'main.dart' show myUid;
 import 'chat_reply.dart' show SwipeReply, ReplyBar, QuoteBlock, TimePill, ReplyStyle, emojiOnlyCount, replyPreviewOf;
 import 'main.dart' show apiUrl, token, getJ, Glass, Backdrop, myUid;
 import 'playlists.dart' show coverBox;
@@ -101,11 +102,11 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
     String? replyId;
     if (rep != null) {
       replyId = '${rep['id']}';
-      prev = rep['reply_preview'] is Map && (rep['reply_preview'] as Map).isNotEmpty
-          ? Map<String, dynamic>.from(rep['reply_preview'])
-          : replyPreviewOf(Map<String, dynamic>.from(rep)
-            ..['sender_name'] = rep['mine'] == true ? 'Kamu'
-              : '${(rep['user'] is Map ? (rep['user'] as Map)['display_name'] : '') ?? rep['display_name'] ?? ''}');
+      // Kutip PESAN YANG DITEKAN (bukan reply_preview induknya kalau pesan
+      // itu sendiri juga sebuah balasan).
+      prev = replyPreviewOf(Map<String, dynamic>.from(rep)
+        ..['sender_name'] = rep['mine'] == true ? 'Kamu'
+          : '${(rep['user'] is Map ? (rep['user'] as Map)['display_name'] : '') ?? rep['display_name'] ?? ''}');
     }
     setState(() { sending = true; replyTo = null; });
     try {
@@ -167,8 +168,7 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
                   itemBuilder: (_, i) => _bubble(Map.from(items[i]), k)))),
         // Bar balas
         if (replyTo != null)
-          ReplyBar(preview: replyTo!['reply_preview'] is Map && (replyTo!['reply_preview'] as Map).isNotEmpty
-              ? Map<String, dynamic>.from(replyTo!['reply_preview']) : replyPreviewOf(replyTo!),
+          ReplyBar(preview: replyPreviewOf(replyTo!),
             onClose: () => setState(() => replyTo = null)),
         // Kolom ketik
         Container(margin: const EdgeInsets.fromLTRB(12, 6, 12, 12), padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -200,7 +200,10 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
   }
 
 Widget _bubble(Map m, k) {
-    final mine = m['mine'] == true;
+    // Pengecekan milik sendiri via UID login (field 'mine' dari server tidak
+  // selalu benar: respons POST & event socket mengirim mine=false).
+  final mine = '${(m['user'] is Map ? (m['user'] as Map)['id'] : null) ?? m['user_id'] ?? ''}'.toLowerCase() == myUid.toLowerCase()
+      || m['mine'] == true;
     final deleted = m['deleted'] == true;
     final u = m['user'] is Map ? Map.from(m['user']) : <String, dynamic>{};
     final preview = m['reply_preview'] is Map && (m['reply_preview'] as Map).isNotEmpty
@@ -249,6 +252,16 @@ Widget _bubble(Map m, k) {
 
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        // Foto profil kecil di sebelah bubble (gaya grup WA/TG): kiri utk pesan orang lain.
+        if (!mine) Padding(padding: const EdgeInsets.only(right: 6),
+          child: CircleAvatar(radius: 14, backgroundColor: Colors.white.withOpacity(0.1),
+            backgroundImage: '${u['avatar_url'] ?? ''}'.isNotEmpty ? NetworkImage('${u['avatar_url']}') : null,
+            child: '${u['avatar_url'] ?? ''}'.isEmpty
+              ? Text('${u['display_name'] ?? u['username'] ?? '?'}'.isNotEmpty
+                  ? '${u['display_name'] ?? u['username'] ?? '?'}'[0].toUpperCase() : '?',
+                  style: const TextStyle(color: Colors.white, fontSize: 11)) : null)),
+        Flexible(
       child: KeyedSubtree(
         key: keys.putIfAbsent('${m['id']}', () => GlobalKey()),
         child: AnimatedContainer(
@@ -260,7 +273,10 @@ Widget _bubble(Map m, k) {
               ..['mine'] = mine
               ..['sender_name'] = mine ? 'Kamu' : '${u['display_name'] ?? u['username'] ?? '?'}');
           }, child: body)),
-      ));
+      ),
+      ),
+    ]));
+
   }
 
   void _jumpTo(String id) {

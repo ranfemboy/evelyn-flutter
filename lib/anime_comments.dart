@@ -41,7 +41,8 @@ Map<String, String> get _hdr => {'Authorization': 'Bearer $token', 'Content-Type
 class AnimeCommentsSection extends StatefulWidget {
   final String slug;
   final String ep; // nomor episode; '' = komentar halaman anime
-  const AnimeCommentsSection({super.key, required this.slug, this.ep = ''});
+  final String heroImage; // key visual episode (thumbnail ?? cover) utk banner komentar
+  const AnimeCommentsSection({super.key, required this.slug, this.ep = '', this.heroImage = ''});
   @override State<AnimeCommentsSection> createState() => _AnimeCommentsSectionState();
 }
 
@@ -76,7 +77,8 @@ class _AnimeCommentsSectionState extends State<AnimeCommentsSection> {
         Uri.parse('$apiUrl/anime/${Uri.encodeComponent(widget.slug)}/comments'),
         headers: _hdr,
         body: jsonEncode({'body': body, if (widget.ep.isNotEmpty) 'ep': widget.ep,
-          if (replyTo != null) 'parent_id': replyTo!['id']}));
+          if (replyTo != null) 'parent_id': replyTo!['id'],
+          if (widget.heroImage.isNotEmpty) 'image_url': widget.heroImage}));
       if (!mounted) return;
       if (r.statusCode == 200) {
         final m = jsonDecode(r.body);
@@ -180,7 +182,9 @@ class _AnimeCommentsSectionState extends State<AnimeCommentsSection> {
     final u = c['user'] is Map ? Map.from(c['user']) : <String, dynamic>{};
     final name = '${u['display_name'] ?? u['username'] ?? '?'}';
     final mine = '${u['id'] ?? ''}'.isNotEmpty && '${u['id']}' == myUid;
-    final hasBanner = '${c['image_url'] ?? ''}'.isNotEmpty && !isReply;
+    // Banner = key visual yang sama dengan hero episode; semua kartu berbanner.
+    final bannerUrl = '${c['image_url'] ?? ''}'.isNotEmpty ? '${c['image_url']}' : widget.heroImage;
+    final hasBanner = bannerUrl.isNotEmpty && !isReply;
     return Container(
       margin: EdgeInsets.fromLTRB(isReply ? 42 : 16, 6, 16, 6),
       padding: CommentStyle.cardPad,
@@ -219,7 +223,7 @@ class _AnimeCommentsSectionState extends State<AnimeCommentsSection> {
         hasBanner
           ? Container(height: CommentStyle.bannerH, width: double.infinity,
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(12),
-              image: DecorationImage(image: NetworkImage('${c['image_url']}'), fit: BoxFit.cover)),
+              image: DecorationImage(image: NetworkImage(bannerUrl), fit: BoxFit.cover)),
             alignment: Alignment.bottomLeft,
             child: Container(width: double.infinity,
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(12),

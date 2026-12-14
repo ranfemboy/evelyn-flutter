@@ -230,10 +230,9 @@ class _ChatPageState extends State<ChatPage> {
     String? replyId;
     if (rep != null) {
       replyId = '${rep['id']}';
-      final src = (rep['reply_preview'] is Map && (rep['reply_preview'] as Map).isNotEmpty)
-          ? Map<String, dynamic>.from(rep['reply_preview'])
-          : replyPreviewOf(Map<String, dynamic>.from(rep)
-            ..['sender_name'] = rep['mine'] == true ? 'Kamu' : _nm(widget.user));
+      // Kutip pesan yang ditekan, bukan reply_preview induknya.
+      final src = replyPreviewOf(Map<String, dynamic>.from(rep)
+        ..['sender_name'] = rep['mine'] == true ? 'Kamu' : _nm(widget.user));
       prev = src;
     }
     if (retry != null) {
@@ -907,9 +906,7 @@ Widget _bubble(BuildContext c, dynamic k, Map m) {
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (_replyTo != null && !_isBot)
-            ReplyBar(preview: _replyTo!['reply_preview'] is Map && (_replyTo!['reply_preview'] as Map).isNotEmpty
-                ? Map<String, dynamic>.from(_replyTo!['reply_preview'])
-                : replyPreviewOf(Map<String, dynamic>.from(_replyTo!)),
+            ReplyBar(preview: replyPreviewOf(Map<String, dynamic>.from(_replyTo!)),
               onClose: () => setState(() => _replyTo = null)),
           Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),

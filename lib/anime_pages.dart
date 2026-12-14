@@ -784,7 +784,7 @@ class _WatchPageState extends State<WatchPage> {
     final watchUrl = 'https://evelynn.biz.id/watch/${widget.anime['slug']}?ep=${ep['slug'] ?? ep['number']}';
     return Row(children: [
       _actionBtn(PhosphorIconsRegular.share, 'Bagikan', () async {
-        await Share.share('Tonton ${widget.anime['title'] ?? ''} EP ${ep['number'] ?? ''} di EVELYN\n\$watchUrl'.replaceAll('\\\$watchUrl', watchUrl));
+        await Share.share('Tonton ${widget.anime['title'] ?? ''} EP ${ep['number'] ?? ''} di EVELYN\n$watchUrl');
       }),
       _actionBtn(PhosphorIconsRegular.bookmarkSimple, 'Simpan', _addMark),
       _actionBtn(PhosphorIconsRegular.downloadSimple, 'Unduh', () async {
@@ -851,7 +851,8 @@ class _WatchPageState extends State<WatchPage> {
         itemCount: widget.eps.length, itemBuilder: (_, i) => _epChip(widget.eps[i], i))),
       const SizedBox(height: 8),
       // Kolom komentar episode (gaya YouTube: di bawah daftar episode)
-      AnimeCommentsSection(slug: '${widget.anime['slug']}', ep: '${ep['number'] ?? ''}'),
+      AnimeCommentsSection(slug: '${widget.anime['slug']}', ep: '${ep['number'] ?? ''}',
+        heroImage: '${ep['thumbnail'] ?? widget.anime['cover'] ?? ''}'),
       const SizedBox(height: 24),
     ]))));
   }
