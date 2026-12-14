@@ -13,7 +13,7 @@ import 'social_page.dart' show avatarBox;
 import 'theme.dart';
 import 'stickers.dart';
 import 'global_chat.dart' show GlobalChatPage;
-import 'user_profile_page.dart';
+import 'user_profile_page.dart' show openProfileSheet;
 import 'socket.dart' show botUserId;
 import 'user_profile_page.dart';
 import 'socket.dart' show botUserId;
@@ -641,8 +641,7 @@ class _ChatPageState extends State<ChatPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-        GestureDetector(onTap: () => Navigator.of(c).push(MaterialPageRoute(
-            builder: (_) => UserProfilePage(userId: '${widget.user['id']}'))),
+        GestureDetector(onTap: () => openProfileSheet(c, '${widget.user['id']}'),
           child: Row(children: [
             avatarBox(widget.user['avatar_url'], 16),
             const SizedBox(width: 8),
@@ -744,8 +743,7 @@ class _ChatPageState extends State<ChatPage> {
         ]),
         const SizedBox(height: 8),
         Text('Pelapor: ${pelapor ?? '-'}', style: TextStyle(color: k.fg, fontSize: 13)),
-        GestureDetector(onTap: () => Navigator.of(c).push(MaterialPageRoute(
-            builder: (_) => UserProfilePage(userId: '${widget.user['id']}'))),
+        GestureDetector(onTap: () => openProfileSheet(c, '${widget.user['id']}'),
           child: Text('Dilaporkan: ${dilaporkan ?? '-'}',
             style: TextStyle(color: k.fg, fontSize: 13, decoration: TextDecoration.underline))),
         if (alasan != null) Padding(padding: const EdgeInsets.only(top: 4),

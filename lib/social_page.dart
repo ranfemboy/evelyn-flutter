@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'user_profile_page.dart' show openProfileSheet;
 import 'main.dart';
 import 'playlists.dart';
 import 'theme.dart';
@@ -97,7 +98,7 @@ class _SocialPageState extends State<SocialPage> {
                   style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text('@${u['username']}${u['moots'] == true ? '  ·  Moots' : ''}', style: TextStyle(color: k.sub)),
                 trailing: followBtn(u['following'] == true, () => _toggle(i)),
-                onTap: () => openPage(c, 'Profil', UserPage(id: '${u['id']}')));
+                onTap: () => openProfileSheet(c, '${u['id']}'));
             })),
     ]);
   }
@@ -360,7 +361,7 @@ class _FollowListPageState extends State<FollowListPage> {
           subtitle: Text('@${u['username']}${u['moots'] == true ? '  ·  Moots' : ''}',
               style: TextStyle(color: k.sub)),
           trailing: u['self'] == true ? null : followBtn(u['following'] == true, () => _toggle(i)),
-          onTap: () => openPage(c, 'Profil', UserPage(id: '${u['id']}')),
+          onTap: () => openProfileSheet(c, '${u['id']}'),
         );
       },
     );

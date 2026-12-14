@@ -81,6 +81,21 @@ List<Map> _shuf(List<Map> l) { final r = [...l]; r.shuffle(math.Random()); retur
 
 Future<void> playSong(Map s) { _pushHist(); ctxList = [s]; return _play(s); }
 
+bool _pauseTracked = false;
+/// Saat pause -> hapus status now-playing (hilang dari profil seketinha).
+void _trackPause() {
+  if (_pauseTracked) return;
+  _pauseTracked = true;
+  player.playingStream.listen((playing) {
+    final cur = now.value;
+    if (playing && cur != null) {
+      postJ('/me/now', cur);
+    } else if (!playing) {
+      postJ('/me/now', {});
+    }
+  });
+}
+
 Future<void> _play(Map s) async {
   now.value = s;
   try {
@@ -92,6 +107,7 @@ Future<void> _play(Map s) async {
     player.play();
     postJ('/history/play', s);
     postJ('/me/now', s);
+    _trackPause();
   } catch (_) {
     if (++_fails < 3) { nextSong(); } else { _fails = 0; }
   }

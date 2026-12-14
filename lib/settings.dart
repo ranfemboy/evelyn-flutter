@@ -18,9 +18,18 @@ class SettingsPage extends StatefulWidget {
 class _ST extends State<SettingsPage> {
   Map? u;
   bool islandOn = Island.enabled;
-  @override void initState() { super.initState(); load(); }
+  bool? showAct;
+  @override void initState() { super.initState(); load(); loadPriv(); }
   Future<void> load() async {
     try { final x = await getJ('/me'); if (mounted) setState(() => u = x); } catch (_) {}
+  }
+
+  Future<void> loadPriv() async {
+    try { final x = await getJ('/me'); if (mounted && x is Map) setState(() => showAct = x['show_activity'] != false); } catch (_) {}
+  }
+  Future<void> togglePriv(bool v) async {
+    setState(() => showAct = v);
+    try { await postJ('/me/privacy', {'show_activity': v}); } catch (_) {}
   }
 
   Future<void> toggleIsland() async {
@@ -203,6 +212,11 @@ class _ST extends State<SettingsPage> {
       group(c, [themeBox(c)]),
       section(c, c.t('s_language')),
       group(c, [langRow(c)]),
+      section(c, 'Privasi'),
+      group(c, [
+        row(c, Icons.visibility_outlined, 'Tampilkan aktivitas di profil',
+          trailing: Switch(value: showAct != false, onChanged: (v) => togglePriv(v))),
+      ]),
       section(c, c.t('s_player')),
       group(c, [
         row(c, Icons.graphic_eq_rounded, c.t('island'), onTap: toggleIsland,

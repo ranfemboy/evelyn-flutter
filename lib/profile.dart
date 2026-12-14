@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'crop_page.dart';
@@ -38,18 +39,52 @@ class _PF extends State<ProfilePage> {
     if (x == null) return;
     final raw = await x.readAsBytes();
     if (!mounted) return;
-    final bytes = await cropImage(context, raw, ratio: kind == 'banner' ? 16 / 9 : 1, outWidth: kind == 'banner' ? 1280 : 640, circle: kind != 'banner');
-    if (bytes == null) return;
-    
-    const mime = 'image/png';
+    String mime = 'image/png';
+    List<int> bytes = const [];
+    if (kind == 'banner' && x.path.toLowerCase().endsWith('.gif')) {
+      // GIF: kirim file asli tanpa crop (backend menerima image/gif, maks 5MB via server)
+      bytes = raw; mime = 'image/gif';
+    } else {
+      final b = await cropImage(context, raw, ratio: kind == 'banner' ? 3 : 1, outWidth: kind == 'banner' ? 1280 : 640, circle: kind != 'banner');
+      if (b == null) return;
+      bytes = b;
+    }
+    if (bytes.length > 5 * 1024 * 1024) { if (mounted) snack(context, 'Maksimal 5MB'); return; }
     if (mounted) setState(() => up = true);
     try {
       final r = await http.put(Uri.parse('$apiUrl/me/$kind'),
-        headers: {'Authorization': 'Bearer $token', 'Content-Type': mime}, body: bytes);
+        headers: {'Authorization': 'Bearer $token', 'Content-Type': mime},
+        body: bytes);
       if (r.statusCode == 200) { await load(); if (mounted) snack(context, context.t('p_saved')); }
       else if (mounted) snack(context, context.t('upload_fail'));
     } catch (_) { if (mounted) snack(context, context.t('upload_fail')); }
     if (mounted) setState(() => up = false);
+  }
+
+  Future<void> editBio() async {
+    final ctrl = TextEditingController(text: '${u?['bio'] ?? ''}');
+    final b = await showDialog<String>(context: context, builder: (c) => AlertDialog(
+      backgroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.white.withOpacity(0.15))),
+      title: const Text('Bio', style: TextStyle(color: Colors.white)),
+      content: TextField(controller: ctrl, maxLines: 5, maxLength: 500,
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(hintText: 'Tulis bio...', hintStyle: TextStyle(color: Colors.white.withOpacity(0.35)))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Batal')),
+        TextButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Simpan')),
+      ]));
+    if (b == null) return;
+    try {
+      final r = await http.patch(Uri.parse('$apiUrl/me'), headers: hdr,
+        body: jsonEncode({'bio': b}));
+      if (r.statusCode == 200) { await load(); if (mounted) snack(context, context.t('p_saved')); }
+      else if (mounted) snack(context, 'Gagal menyimpan bio');
+    } catch (_) { if (mounted) snack(context, 'Gagal menyimpan bio'); }
+  }
+
+  Future<void> delBanner() async {
+    try { await http.delete(Uri.parse('$apiUrl/me/banner'), headers: hdr); await load(); } catch (_) {}
   }
 
   Future<void> rename() async {
@@ -87,7 +122,7 @@ class _PF extends State<ProfilePage> {
           backgroundColor: k.fg.withOpacity(0.1)))
       else const SizedBox(height: 9),
       LayoutBuilder(builder: (_, cs) {
-        final bh = cs.maxWidth * 9 / 16;
+        final bh = cs.maxWidth / 3;
         return SizedBox(height: bh + 52, child: Stack(children: [
           Positioned(top: 0, left: 0, right: 0, height: bh, child: GestureDetector(
             onTap: () => pick('banner'),
@@ -132,6 +167,22 @@ class _PF extends State<ProfilePage> {
         pillBtn(k, Icons.account_circle_rounded, c.t('p_photo_s'), () => pick('avatar')),
         const SizedBox(width: 10),
         pillBtn(k, Icons.image_rounded, c.t('p_banner_s'), () => pick('banner')),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(foregroundColor: k.fg, shape: const StadiumBorder(),
+            side: BorderSide(color: k.glassBorder), padding: const EdgeInsets.symmetric(vertical: 14)),
+          onPressed: editBio, icon: const Icon(Icons.notes_rounded, size: 18),
+          label: const Text('Bio', style: TextStyle(fontWeight: FontWeight.w700)))),
+        if (banner != null) ...[
+          const SizedBox(width: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: k.fg, shape: const StadiumBorder(),
+              side: BorderSide(color: k.glassBorder), padding: const EdgeInsets.symmetric(vertical: 14)),
+            onPressed: delBanner, icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: const Text('Hapus banner')),
+        ],
       ]),
       const SizedBox(height: 24),
     ]);

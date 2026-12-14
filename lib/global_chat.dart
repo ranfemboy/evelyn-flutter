@@ -9,7 +9,7 @@ import 'playlists.dart' show coverBox;
 import 'theme.dart';
 import 'socket.dart';
 import 'report_dialog.dart';
-import 'user_profile_page.dart';
+import 'user_profile_page.dart' show openProfileSheet;
 
 String _hm(dynamic v) {
   final t = DateTime.tryParse('$v')?.toLocal();
@@ -186,7 +186,7 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
 
   void _openProfile(Map u) {
     if ('${u['id']}'.isEmpty) return;
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => UserProfilePage(userId: '${u['id']}')));
+    openProfileSheet(context, '${u['id']}');
   }
 
 }

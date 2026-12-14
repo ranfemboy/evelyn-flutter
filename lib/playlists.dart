@@ -265,9 +265,13 @@ class PlaylistDetail extends StatefulWidget {
 }
 class _PD extends State<PlaylistDetail> {
   late String name = '${widget.p['name']}';
+  bool pub = false;
+
   String? cover, code; List songs = [];
   String get id => '${widget.p['id']}';
-  @override void initState() { super.initState(); cover = widget.p['cover']; code = widget.p['code']; load(); }
+  @override void initState() { super.initState();
+    cover = widget.p['cover']; code = widget.p['code'];
+    pub = widget.p['is_public'] == true || widget.p['pub'] == true; load(); }
   Future<void> load() async {
     try {
       final x = await getJ('/playlists/$id');
@@ -286,6 +290,15 @@ class _PD extends State<PlaylistDetail> {
       else if (mounted) snack(context, context.t('upload_fail'));
     } catch (_) { if (mounted) snack(context, context.t('upload_fail')); }
   }
+  Future<void> togglePub(bool v) async {
+    try {
+      final r = await http.patch(Uri.parse('$apiUrl/playlists/$id/visibility'),
+        headers: hdr, body: '{"is_public": $v}');
+      if (r.statusCode == 200 && mounted) setState(() => pub = v);
+      if (mounted) snack(context, v ? 'Playlist tampil di profil' : 'Playlist disembunyikan dari profil');
+    } catch (_) { if (mounted) snack(context, 'Gagal mengubah'); }
+  }
+
   Future<void> rename() async {
     final n = await askName(context, context.t('rename'), name);
     if (n == null) return;
@@ -318,9 +331,19 @@ class _PD extends State<PlaylistDetail> {
             }),
             IconButton(icon: const Icon(Icons.ios_share_rounded), onPressed: shareIt),
             PopupMenuButton<String>(
-              onSelected: (v) => v == 'rename' ? rename() : remove(),
+              onSelected: (v) {
+                if (v == 'rename') rename();
+                else if (v == 'pub') togglePub(!pub);
+                else if (v == 'del') remove();
+              },
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'rename', child: Text(c.t('rename'))),
+                PopupMenuItem(value: 'pub', child: Row(children: [
+                  Icon(pub ? Icons.visibility : Icons.visibility_off, size: 18,
+                    color: Colors.white.withOpacity(0.8)),
+                  const SizedBox(width: 10),
+                  Text(pub ? 'Sembunyikan dari profil' : 'Tampilkan di profil'),
+                ])),
                 PopupMenuItem(value: 'del', child: Text(c.t('delete_pl'))),
               ]),
           ]),
