@@ -447,14 +447,9 @@ class _S extends State<Shell> {
       },
     }, child: Scaffold(body: Stack(children: [
       const Positioned.fill(child: Backdrop()),
-      Positioned.fill(child: SafeArea(bottom: false, child: AnimatedBuilder(animation: appMode, builder: (_, __) => NotificationListener<ScrollNotification>(onNotification: onScroll, child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), physics: wide ? const NeverScrollableScrollPhysics() : null, children: [
-        ...appMode.value == 'anime'
-          ? [const Keep(AnimeHomePage()), const Keep(MangaListPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))]
-          : [const Keep(HomePage()), const Keep(PlaylistsPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))],
-      ]))))),
-      if (wide) ...[
-        // ===== Desktop: sidebar collapsible kiri + MiniPlayer di bawah konten =====
-        Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (wide)
+        // ===== Desktop: SATU PageView di kanan sidebar (tanpa duplikat di belakang) =====
+        Positioned.fill(child: SafeArea(bottom: false, child: AnimatedBuilder(animation: appMode, builder: (_, __) => NotificationListener<ScrollNotification>(onNotification: onScroll, child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _DesktopSidebar(index: tab, onChange: go),
           Expanded(child: Column(children: [
             Expanded(child: PageView(controller: pc, physics: const NeverScrollableScrollPhysics(),
@@ -465,14 +460,20 @@ class _S extends State<Shell> {
             ])),
             MiniPlayer(),
           ])),
-        ]),
-      ] else
+        ]))))),
+      if (!wide) ...[
+        Positioned.fill(child: SafeArea(bottom: false, child: AnimatedBuilder(animation: appMode, builder: (_, __) => NotificationListener<ScrollNotification>(onNotification: onScroll, child: PageView(controller: pc, onPageChanged: (i) => setState(() => tab = i), children: [
+          ...appMode.value == 'anime'
+            ? [const Keep(AnimeHomePage()), const Keep(MangaListPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))]
+            : [const Keep(HomePage()), const Keep(PlaylistsPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))],
+        ]))))),
         Positioned(left: 0, right: 0, bottom: 0, child: SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, children: [
           AnimatedBuilder(animation: Listenable.merge([ThemePrefs.accentOn, ThemePrefs.accent]), builder: (_, __) => Column(mainAxisSize: MainAxisSize.min, children: [
             MiniPlayer(),
             GlassNav(index: tab, onChange: go, compact: compact),
           ])),
         ]))),
+      ],
     ])));
   }
 }
@@ -494,7 +495,7 @@ class _DesktopSidebarState extends State<_DesktopSidebar> {
     return MouseRegion(cursor: SystemMouseCursors.basic, child: AnimatedContainer(
       duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic,
       width: w, padding: EdgeInsets.symmetric(vertical: 12, horizontal: expanded ? 12 : 10),
-      decoration: BoxDecoration(color: Colors.black.withOpacity(0.55),
+      decoration: BoxDecoration(color: Colors.black.withOpacity(0.92),
         border: Border(right: BorderSide(color: k.fg.withOpacity(0.08)))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Header: logo + tombol collapse
