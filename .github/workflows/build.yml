@@ -36,7 +36,7 @@ for f in glob.glob('android/settings.gradle*') + glob.glob('android/build.gradle
         open(f, 'w').write(t2)
         print('bumped kotlin in', f)
 PY
-      - run: python3 tool/patch_manifest.py      - run: python3 tool/patch_manifest.py
+      - run: python3 tool/patch_manifest.py
       - run: python3 tool/patch_links.py
       - name: Siapkan keystore
         env:
