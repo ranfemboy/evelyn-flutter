@@ -4,7 +4,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'emoji.dart' show EmojiParser, EmojiText, showEmojiPicker, emojiStr;
+import 'emoji.dart' show EmojiParser, EmojiText, showEmojiPicker, emojiStr, rememberSticker;
+import 'stickers.dart' show pickSticker, StickerView;
 import 'owner_badge.dart' show ownerNameRow;
 import 'main.dart' show myUid;
 import 'chat_reply.dart' show SwipeReply, ReplyBar, QuoteBlock, TimePill, ReplyStyle, emojiOnlyCount, replyPreviewOf;
@@ -94,6 +95,25 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
     });
   }
 
+  Future<void> _pickSticker() async {
+    final id = await pickSticker(context);
+    if (id == null || !mounted || sending) return;
+    setState(() { sending = true; replyTo = null; });
+    try {
+      final r = await http.post(Uri.parse('$apiUrl/chat/global/messages'), headers: hdr,
+        body: jsonEncode({'sticker': id}));
+      if (!mounted) return;
+      if (r.statusCode == 200) {
+        final m = jsonDecode(r.body);
+        if (!items.any((x) => '${x['id']}' == '${m['id']}')) {
+          setState(() { items = [...items, m]; });
+          _toBottom();
+        }
+      } else { _snack('Gagal mengirim stiker'); }
+    } catch (_) { if (mounted) _snack('Gagal mengirim stiker'); }
+    if (mounted) setState(() => sending = false);
+  }
+
   Future<void> _send() async {
     final body = ctrl.text.trim();
     if (body.isEmpty || sending) return;
@@ -180,6 +200,8 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
               style: TextStyle(color: k.fg, fontSize: 14.5),
               decoration: InputDecoration(hintText: 'Tulis pesan...', hintStyle: TextStyle(color: k.sub),
                 border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12)))),
+            IconButton(icon: const Icon(PhosphorIconsRegular.sticker, color: Colors.white54),
+              onPressed: _pickSticker),
             IconButton(icon: const Icon(PhosphorIconsRegular.smiley, color: Colors.white54),
               onPressed: () async {
                 final code = await showEmojiPicker(context, (_) {});
@@ -208,6 +230,18 @@ Widget _bubble(Map m, k) {
     final u = m['user'] is Map ? Map.from(m['user']) : <String, dynamic>{};
     final preview = m['reply_preview'] is Map && (m['reply_preview'] as Map).isNotEmpty
         ? Map<String, dynamic>.from(m['reply_preview']) : null;
+    // Bubble stiker: gambar besar tanpa kotak, posisi & avatar ikut aturan bubble
+    if (!deleted && preview == null && '${m['type'] ?? 'text'}' == 'sticker') {
+      final Widget body0 = Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min, children: [
+          if (!mine) GestureDetector(onTap: () => _openProfile(u),
+            child: ownerNameRow(u['is_owner'] == true, '${u['display_name'] ?? u['username'] ?? '?'}',
+              TextStyle(color: k.sub, fontSize: 12, fontWeight: FontWeight.w700))),
+          StickerView('${m['body'] ?? ''}', ReplyStyle.stickerBig),
+          TimePill(time: _hm(m['created_at']), mine: mine),
+        ]);
+      return _wrapBubble(m, mine, hl == true, body0, k, u);
+    }
     int? emo;
     if (!deleted && preview == null) emo = emojiOnlyCount('${m['body'] ?? ''}');
 
@@ -250,6 +284,12 @@ Widget _bubble(Map m, k) {
           ]));
     }
 
+    return _wrapBubble(m, mine, hl == true, body, k, u);
+  }
+
+  /// Pembungkus bubble bersama: Align + avatar grup + swipe reply.
+  /// Dipakai semua tipe pesan (teks, emoji besar, stiker).
+  Widget _wrapBubble(Map m, bool mine, bool hl, Widget body, k, Map u) {
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -266,7 +306,7 @@ Widget _bubble(Map m, k) {
         key: keys.putIfAbsent('${m['id']}', () => GlobalKey()),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 250),
-          decoration: BoxDecoration(color: hl == true ? Colors.white.withOpacity(0.14) : Colors.transparent,
+          decoration: BoxDecoration(color: hl ? Colors.white.withOpacity(0.14) : Colors.transparent,
             borderRadius: BorderRadius.circular(16)),
           child: SwipeReply(onReply: () {
             setState(() => replyTo = Map.from(m)

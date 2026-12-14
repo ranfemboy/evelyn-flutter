@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'emoji.dart' show EmojiParser, EmojiText;
 import 'profile_style.dart' show ProfileStyle;
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'stickers.dart' show StickerView;
 
 // ==================== DETEKSI EMOJI-SAJO ====================
 /// null = bukan emoji-saja; else jumlah emoji (1-3).
@@ -119,7 +120,7 @@ class ReplyBar extends StatelessWidget {
       borderRadius: BorderRadius.circular(12)),
     child: Row(children: [
       // Garis aksen berwarna di kiri kotak preview (pola WA/TG)
-      Container(width: 3, height: 34,
+      Container(width: 4, height: 34,
         decoration: BoxDecoration(color: replyAccent(preview),
           borderRadius: BorderRadius.circular(2))),
       const SizedBox(width: 10),
@@ -128,9 +129,12 @@ class ReplyBar extends StatelessWidget {
         Text('Membalas ${preview['sender_name'] ?? ''}',
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
-        EmojiText('${preview['excerpt'] ?? ''}', style: TextStyle(
-          color: Colors.white.withOpacity(0.5), fontSize: 12),
-          emojiSize: 13),
+        // Kutipan stiker: tampil thumbnail kecil pengganti cuplikan teks
+        '${preview['sticker'] ?? ''}'.isNotEmpty
+          ? StickerView('${preview['sticker']}', 26)
+          : EmojiText('${preview['excerpt'] ?? ''}', style: TextStyle(
+              color: Colors.white.withOpacity(0.5), fontSize: 12),
+              emojiSize: 13),
       ])),
       IconButton(icon: const Icon(PhosphorIconsRegular.x, size: 20, color: Colors.white54),
         onPressed: onClose),
@@ -152,7 +156,7 @@ class QuoteBlock extends StatelessWidget {
         borderRadius: BorderRadius.circular(8)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         // Garis aksen berwarna di kiri quote (pola WA/TG)
-        Container(width: 3, height: 28,
+        Container(width: 4, height: 28,
           decoration: BoxDecoration(color: replyAccent(preview),
             borderRadius: BorderRadius.circular(2))),
         const SizedBox(width: 8),
@@ -160,8 +164,11 @@ class QuoteBlock extends StatelessWidget {
           Text('${preview['sender_name'] ?? ''}', maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
-          EmojiText('${preview['excerpt'] ?? ''}', style: TextStyle(
-            color: fg.withOpacity(0.65), fontSize: 12), emojiSize: 13),
+          // Kutipan stiker: thumbnail kecil pengganti cuplikan teks
+          '${preview['sticker'] ?? ''}'.isNotEmpty
+            ? StickerView('${preview['sticker']}', 26)
+            : EmojiText('${preview['excerpt'] ?? ''}', style: TextStyle(
+                color: fg.withOpacity(0.65), fontSize: 12), emojiSize: 13),
         ])),
       ])));
 }
