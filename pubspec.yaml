@@ -32,6 +32,7 @@ dependencies:
   media_kit_libs_windows_video: ^1.0.10
   video_player_media_kit: ^1.0.5
   mobile_scanner: ^5.2.3
+  discord_rich_presence: ^1.1.1
   socket_io_client: ^3.1.6
 flutter:
   uses-material-design: true

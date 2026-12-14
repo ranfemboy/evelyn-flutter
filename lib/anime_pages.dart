@@ -13,6 +13,7 @@ import 'main.dart' show Glass, Backdrop, switchMode, token, store;
 import 'theme.dart';
 import 'playlists.dart' show coverBox;
 import 'anime_api.dart';
+import 'discord_rpc.dart';
 import 'watch_history.dart' show saveWatchHist, watchHistForHome, removeWatchHist, loadWatchHist;
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -562,9 +563,26 @@ class _WatchPageState extends State<WatchPage> {
     if (mounted && vc != null) {
       final now = DateTime.now().millisecondsSinceEpoch;
       if (now - lastSaveMs > 5000) _saveHist();
+      // Discord RPC: update saat status play/pause atau episode berubah.
+      final bool pl = vc!.value.isPlaying;
+      final String key =
+          '${widget.anime['slug']}|${ep['number']}|$pl';
+      if (key != _rpcKey) {
+        _rpcKey = key;
+        if (pl) {
+          DiscordRpc.instance.updateAnime(
+              title: '${widget.anime['title'] ?? 'Anime'}',
+              episode: '${ep['number'] ?? ''}',
+              playing: true);
+        } else {
+          DiscordRpc.instance.clear();
+        }
+      }
       setState(() {});
     }
   }
+
+  String _rpcKey = '';
   void _armHide() { hideT?.cancel(); hideT = Timer(const Duration(seconds: 3), () { if (mounted) setState(() => showCtrl = false); }); }
   void _toggleCtrl() { setState(() => showCtrl = !showCtrl); if (showCtrl) _armHide(); else hideT?.cancel(); }
   void _tapVideo() { if (showCtrl) { hideT?.cancel(); setState(() => showCtrl = false); } else _toggleCtrl(); }
@@ -606,6 +624,7 @@ class _WatchPageState extends State<WatchPage> {
   }
 
   @override void dispose() {
+    DiscordRpc.instance.clear();
     hideT?.cancel();
     _saveHist();
     vc?.removeListener(_onV);

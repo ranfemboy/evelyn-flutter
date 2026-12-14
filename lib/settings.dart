@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'dart:io' show Platform;
 import 'qr_scan_page.dart';
+import 'discord_rpc.dart';
 
 class SettingsPage extends StatefulWidget {
   final VoidCallback onLogout;
@@ -234,6 +235,33 @@ class _ST extends State<SettingsPage> {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r), behavior: SnackBarBehavior.floating));
             }
           }),
+        ]),
+      ],
+      if (Platform.isWindows) ...[
+        section(c, 'Discord Rich Presence'),
+        group(c, [
+          row(c, PhosphorIconsRegular.discordLogo, 'Application ID Discord',
+            onTap: () async {
+              final ctrl = TextEditingController(text: await store.read(key: 'discord_rpc_id') ?? '');
+              final ok = await showDialog<bool>(context: c, builder: (d) => AlertDialog(
+                title: const Text('Discord Application ID'),
+                content: TextField(controller: ctrl,
+                  decoration: const InputDecoration(hintText: 'ID dari discord.com/developers/applications')),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Batal')),
+                  FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Simpan')),
+                ]));
+              if (ok == true) {
+                await store.write(key: 'discord_rpc_id', value: ctrl.text.trim());
+                await DiscordRpc.instance.updateAppId(ctrl.text.trim());
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('RPC diubah — mainkan musik/anime untuk melihat status di Discord'),
+                    behavior: SnackBarBehavior.floating));
+                }
+              }
+            },
+            trailing: Icon(PhosphorIconsRegular.caretRight, color: sub)),
         ]),
       ],
       section(c, c.t('s_permissions')),

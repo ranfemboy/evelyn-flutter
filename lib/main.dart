@@ -28,6 +28,7 @@ import 'deeplink.dart';
 import 'social_page.dart';
 import 'streak.dart';
 import 'anime_pages.dart';
+import 'discord_rpc.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 const apiUrl = 'https://api.evelynn.biz.id';
@@ -108,8 +109,13 @@ void _trackPause() {
     final cur = now.value;
     if (playing && cur != null) {
       postJ('/me/now', cur);
+      DiscordRpc.instance.updateMusic(
+          title: '${cur['title'] ?? ''}',
+          artist: cur['artist']?.toString(),
+          playing: true);
     } else if (!playing) {
       postJ('/me/now', {});
+      DiscordRpc.instance.clear();
     }
   });
 }
@@ -248,6 +254,8 @@ Future<void> main() async {
       androidNotificationChannelId: 'id.my.ran.evelyn.audio',
       androidNotificationChannelName: 'EVELYN', androidNotificationOngoing: true);
   token = await store.read(key: 'tok') ?? '';
+  DiscordRpc.instance
+      .updateAppId(await store.read(key: 'discord_rpc_id'));
   player.processingStateStream.listen((s) { if (s == ProcessingState.completed) nextSong(); });
   Island.init();
   StreakTracker.i.start();
