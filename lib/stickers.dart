@@ -1,6 +1,11 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:lottie/lottie.dart';
 import 'emoji.dart' show recentStickers, clearStickerHistory, rememberSticker;
+import 'main.dart' show apiUrl, token, getJ;
 
 const kStickerCats = <String, List<String>>{
   'Musik': ['headphone', 'vinyl', 'note', 'eq', 'mic'],
@@ -14,11 +19,48 @@ class StickerView extends StatelessWidget {
   const StickerView(this.id, this.size, {super.key});
   @override
   Widget build(BuildContext context) {
+    // stiker bawaan pack Telegram: id berupa URL file (webp/tgs)
+    if (id.startsWith('http')) return _NetworkSticker(id, size);
     return SizedBox(
       width: size,
       height: size,
       child: CustomPaint(painter: _StickerPainter(id)),
     );
+  }
+}
+
+/// Stiker bawaan: gambar dari URL; .tgs (Lottie gzip) didekompres lalu
+/// dirender Lottie — hanya berjalan saat terlihat (Visibility + autoplay).
+class _NetworkSticker extends StatefulWidget {
+  final String url; final double size;
+  const _NetworkSticker(this.url, this.size);
+  @override State<_NetworkSticker> createState() => _NetworkStickerState();
+}
+
+class _NetworkStickerState extends State<_NetworkSticker> {
+  Uint8List? _bytes; bool _err = false;
+  @override void initState() { super.initState(); if (widget.url.endsWith('.tgs')) _load(); }
+  Future<void> _load() async {
+    try {
+      final r = await http.get(Uri.parse(widget.url));
+      if (r.statusCode == 200) {
+        Uint8List raw = r.bodyBytes;
+        try { raw = Uint8List.fromList(gzip.decode(raw)); } catch (_) {}
+        if (mounted) setState(() => _bytes = raw);
+      } else if (mounted) setState(() => _err = true);
+    } catch (_) { if (mounted) setState(() => _err = true); }
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (widget.url.endsWith('.tgs')) {
+      if (_err) return SizedBox(width: widget.size, height: widget.size);
+      if (_bytes == null) return SizedBox(width: widget.size, height: widget.size);
+      return SizedBox(width: widget.size, height: widget.size,
+        child: Visibility(visible: true, child: Lottie.memory(_bytes!, fit: BoxFit.contain)));
+    }
+    return Image.network(widget.url, width: widget.size, height: widget.size,
+      fit: BoxFit.contain, filterQuality: FilterQuality.medium,
+      errorBuilder: (_, __, ___) => SizedBox(width: widget.size, height: widget.size));
   }
 }
 
@@ -35,11 +77,27 @@ class _StickerSheet extends StatefulWidget {
 class _StickerSheetState extends State<_StickerSheet> {
   String cat = 'Terbaru';
   List<String> recent = [];
+  List packs = [];          // pack bawaan dari backend (dicache selama sesi)
+  String? packSel;          // id pack aktif (null = tab biasa)
+  final Map<String, Future<List>> packItemFutures = {}; // cache future per pack
+
+  Future<void> loadPacks() async {
+    try {
+      final x = await getJ('/stickers/packs');
+      if (mounted && x is List) setState(() => packs = x);
+    } catch (_) {}
+  }
 
   @override
   void initState() {
     super.initState();
     recentStickers().then((v) { if (mounted) setState(() => recent = v); });
+    loadPacks();
+  }
+
+  Future<List> _loadItems(String packId) async {
+    try { final x = await getJ('/stickers/packs/$packId/items'); return x is List ? x : []; }
+    catch (_) { return []; }
   }
 
   @override
@@ -85,8 +143,43 @@ class _StickerSheetState extends State<_StickerSheet> {
                   }),
             ]),
           ),
+          // Baris pack bawaan (urutan: Terbaru, Buatanku di atas, lalu pack)
+          if (packs.isNotEmpty)
+            SizedBox(height: 44, child: ListView(scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final p in packs)
+                  GestureDetector(onTap: () => setState(() { packSel = packSel == p['id'] ? null : p['id']; }),
+                    child: Container(width: 40, height: 40, margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: packSel == p['id'] ? Colors.white : Colors.white.withOpacity(0.15), width: 2)),
+                      padding: const EdgeInsets.all(3),
+                      child: '${p['thumb'] ?? ''}'.isNotEmpty
+                        ? Image.network('${p['thumb']}', width: 28, height: 28, fit: BoxFit.contain)
+                        : const Icon(Icons.extension_rounded, size: 28, color: Colors.white38))),
+              ])),
           Expanded(
-            child: ids.isEmpty
+            child: packSel != null
+              ? FutureBuilder<List>(
+                  future: packItemFutures.putIfAbsent(packSel!, () => _loadItems(packSel!)),
+                  builder: (_, sn) {
+                    final l = sn.data ?? [];
+                    if (sn.connectionState != ConnectionState.done) {
+                      return const Center(child: SizedBox(width: 24, height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)));
+                    }
+                    if (l.isEmpty) return const Center(child: Text('Pack kosong',
+                      style: TextStyle(color: Colors.white38)));
+                    return GridView.builder(
+                      padding: const EdgeInsets.all(12),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 4, mainAxisSpacing: 8, crossAxisSpacing: 8),
+                      itemCount: l.length,
+                      itemBuilder: (_, i) => GestureDetector(
+                        onTap: () { rememberSticker('${l[i]['url']}'); Navigator.pop(context, '${l[i]['url']}'); },
+                        child: StickerView('${l[i]['url']}', 68)));
+                  })
+              : ids.isEmpty
               ? Center(child: Text(cat == 'Terbaru' ? 'Belum ada stiker dikirim'
                   : '', style: const TextStyle(color: Colors.white38)))
               : GridView.count(
