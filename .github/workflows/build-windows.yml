@@ -3,6 +3,8 @@ on:
   push:
     branches: [ui-wip]
   workflow_dispatch:
+permissions:
+  actions: write
 jobs:
   build:
     runs-on: windows-2022
@@ -24,6 +26,7 @@ jobs:
           path: evelyn-windows.zip
       - name: Cleanup old runs
         if: always()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
