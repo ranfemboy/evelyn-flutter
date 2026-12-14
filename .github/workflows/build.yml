@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        with: { channel: stable, flutter-version: 3.24.5, cache: true }
       - name: Unduh aset emoji Apple (Tugas 2)
         run: |
           sudo apt-get update -qq
