@@ -52,7 +52,7 @@ class _FP extends State<FullPlayer> {
 
   @override
   Widget build(BuildContext c) {
-    final side = MediaQuery.of(c).size.width - 40;
+    final side = (MediaQuery.of(c).size.width - 40).clamp(0.0, 380.0);
     return Scaffold(backgroundColor: Colors.black, body: Stack(children: [
       Positioned.fill(child: AnimatedContainer(
         duration: const Duration(milliseconds: 600),

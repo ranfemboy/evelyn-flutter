@@ -840,7 +840,7 @@ class _WatchPageState extends State<WatchPage> {
         transitionBuilder: (child, anim) => FadeTransition(opacity: anim,
           child: SlideTransition(position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(anim),
             child: child)),
-        child: KeyedSubtree(key: ValueKey('${widget.anime['slug']}_${ep['slug'] ?? ep['number']}'), child: _playerBox())),
+        child: KeyedSubtree(key: ValueKey('${widget.anime['slug']}_${ep['slug'] ?? ep['number']}'), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1200), child: _playerBox())))),
       // judul + info episode
       Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${widget.anime['title'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
@@ -996,7 +996,7 @@ class _ExplorePageState extends State<ExplorePage> {
   @override
   Widget build(BuildContext c) {
     final k = EvelynColors.of(c);
-    final cross = (MediaQuery.of(c).size.width / 130).floor().clamp(2, 6);
+    final cross = (MediaQuery.of(c).size.width / 170).floor().clamp(3, 12);
     return Scaffold(body: Stack(children: [
       const Positioned.fill(child: Backdrop()),
       SafeArea(child: Column(children: [
@@ -1284,9 +1284,11 @@ class _ReaderPageState extends State<ReaderPage> {
         : err.isNotEmpty
           ? Center(child: Text(err, style: const TextStyle(color: Colors.white54)))
           : ListView.builder(itemCount: pages.length,
-              itemBuilder: (_, i) => Padding(padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Image.network('${pages[i]}', fit: BoxFit.fitWidth,
-                  loadingBuilder: (_, ch, p) => p == null ? ch : const SizedBox(height: 300, child: Center(child: CircularProgressIndicator(strokeWidth: 2))))))),
+              itemBuilder: (_, i) => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: InteractiveViewer(maxScale: 4.0,
+                    child: Image.network('${pages[i]}', fit: BoxFit.fitWidth,
+                      loadingBuilder: (_, ch, p) => p == null ? ch : const SizedBox(height: 300, child: Center(child: CircularProgressIndicator(strokeWidth: 2)))))))))),
     ])));
   }
 }

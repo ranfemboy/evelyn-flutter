@@ -236,7 +236,7 @@ class _PP extends State<PlaylistsPage> {
       if (showLiked) for (final s in liked) SongTile(Map.from(s),
         onPlay: () => playContext(liked.map((e) => Map.from(e)).toList(), start: liked.indexOf(s))),
       if (!showLiked) GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.74,
+        crossAxisCount: (MediaQuery.of(c).size.width / 200).floor().clamp(2, 6), mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.74,
         children: [for (final p in items) GestureDetector(
           key: ValueKey('${p['id']}-${p['count']}-${p['cover']}'),
           onTap: () async {

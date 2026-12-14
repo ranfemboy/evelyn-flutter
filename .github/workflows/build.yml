@@ -26,6 +26,11 @@ jobs:
           sudo apt-get install -y -qq python3-pil
           python3 tool/fetch_emoji.py
       - run: flutter create --org id.my.ran --project-name evelyn --platforms=android .
+      - name: Naikkan Kotlin ke 2.2.0 (wajib screen_brightness_android)
+        run: |
+          sed -i -E 's/id "org.jetbrains.kotlin.android" version "[^"]+"/id "org.jetbrains.kotlin.android" version "2.2.0"/' android/settings.gradle 2>/dev/null || true
+          sed -i -E "s/id .org.jetbrains.kotlin.android. version .[^\"]+./id \"org.jetbrains.kotlin.android\" version \"2.2.0\"/" android/settings.gradle.kts 2>/dev/null || true
+          grep -rn "kotlin.android" android/settings.gradle* | head -2
       - run: python3 tool/patch_manifest.py
       - run: python3 tool/patch_links.py
       - name: Siapkan keystore
