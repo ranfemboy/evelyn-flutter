@@ -118,8 +118,9 @@ class ReplyBar extends StatelessWidget {
     decoration: BoxDecoration(color: Colors.white.withOpacity(0.07),
       borderRadius: BorderRadius.circular(12)),
     child: Row(children: [
+      // Garis aksen berwarna di kiri kotak preview (pola WA/TG)
       Container(width: 3, height: 34,
-        decoration: BoxDecoration(color: Colors.white,
+        decoration: BoxDecoration(color: replyAccent(preview),
           borderRadius: BorderRadius.circular(2))),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,8 +151,10 @@ class QuoteBlock extends StatelessWidget {
       decoration: BoxDecoration(color: Colors.white.withOpacity(0.10),
         borderRadius: BorderRadius.circular(8)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
+        // Garis aksen berwarna di kiri quote (pola WA/TG)
         Container(width: 3, height: 28,
-          decoration: BoxDecoration(color: fg, borderRadius: BorderRadius.circular(2))),
+          decoration: BoxDecoration(color: replyAccent(preview),
+            borderRadius: BorderRadius.circular(2))),
         const SizedBox(width: 8),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${preview['sender_name'] ?? ''}', maxLines: 1,
@@ -161,6 +164,26 @@ class QuoteBlock extends StatelessWidget {
             color: fg.withOpacity(0.65), fontSize: 12), emojiSize: 13),
         ])),
       ])));
+}
+
+// Palet aksen reply (warna terang yang kontras di tema gelap).
+const List<Color> kReplyAccents = [
+  Color(0xFFFF9F43), // oranye
+  Color(0xFFFFD166), // amber
+  Color(0xFF06D6A0), // mint
+  Color(0xFF4CC9F0), // langit
+  Color(0xFFB388FF), // ungu
+  Color(0xFFFF6FA5), // pink
+  Color(0xFFC0EB6A), // lime
+];
+
+/// Warna aksen untuk kotak kutipan — "acak" tapi stabil per kutipan
+/// (hash sender_name+excerpt), tidak berubah saat widget rebuild.
+Color replyAccent(Map preview) {
+  final seed = '${preview['sender_name'] ?? ''}|${preview['excerpt'] ?? ''}';
+  var h = 0;
+  for (final cu in seed.codeUnits) { h = (h * 31 + cu) & 0x7FFFFFFF; }
+  return kReplyAccents[h % kReplyAccents.length];
 }
 
 // Konstanta gaya reply (setel di sini)
