@@ -37,18 +37,35 @@ Widget posterBox(String? url, double width, {double radius = 12}) => ClipRRect(
 
 TextStyle _subtle(BuildContext c) => TextStyle(color: EvelynColors.of(c).sub, fontSize: 13);
 
-Widget animeCard(Map a, BuildContext c, {VoidCallback? onTap}) => GestureDetector(
-  onTap: onTap,
-  child: SizedBox(width: 150, child: Glass(radius: 18, pad: const EdgeInsets.all(8),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      coverBox(a['cover'], 134),
-      const SizedBox(height: 8),
-      Text('${a['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-      Text([a['type'], a['year']].where((s) => '$s'.isNotEmpty).join(' • '),
-        maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 12)),
-    ]))));
+Widget animeCard(Map a, BuildContext c, {VoidCallback? onTap}) => _Hover(
+  child: GestureDetector(
+    onTap: onTap,
+    child: SizedBox(width: 150, child: Glass(radius: 18, pad: const EdgeInsets.all(8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        coverBox(a['cover'], 134),
+        const SizedBox(height: 8),
+        Text('${a['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+        Text([a['type'], a['year']].where((s) => '$s'.isNotEmpty).join(' • '),
+          maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 12)),
+      ])))));
+
+class _Hover extends StatefulWidget {
+  final Widget child;
+  const _Hover({required this.child});
+  @override State<_Hover> createState() => _HoverState();
+}
+class _HoverState extends State<_Hover> {
+  bool hover = false;
+  @override
+  Widget build(BuildContext c) => MouseRegion(cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => hover = true),
+    onExit: (_) => setState(() => hover = false),
+    child: AnimatedScale(scale: hover ? 1.03 : 1.0, duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOut, child: AnimatedOpacity(opacity: hover ? 1.0 : 0.94,
+        duration: const Duration(milliseconds: 160), child: widget.child)));
+}
 
 Widget mangaCard(Map m, BuildContext c, {VoidCallback? onTap}) => GestureDetector(
   onTap: onTap,

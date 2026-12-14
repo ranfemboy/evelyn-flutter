@@ -14,6 +14,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'qr_login_desktop.dart';
+import 'desktop_player_bar.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'playlists.dart';
 import 'player_page.dart';
@@ -473,7 +474,7 @@ class _S extends State<Shell> {
                 ? [const Keep(AnimeHomePage()), const Keep(MangaListPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))]
                 : [const Keep(HomePage()), const Keep(PlaylistsPage()), const Keep(ChatListPage()), Keep(SettingsPage(onLogout: widget.onLogout))],
             ])),
-            MiniPlayer(),
+            DesktopPlayerBar(),
           ])),
         ]))))),
       if (!wide) ...[
@@ -766,18 +767,44 @@ void openPage(BuildContext c, String title, Widget page) {
   ]))));
 }
 
-class SongCard extends StatelessWidget {
+class SongCard extends StatefulWidget {
   final Map s; const SongCard(this.s, {super.key});
+  @override State<SongCard> createState() => _SongCardState();
+}
+class _SongCardState extends State<SongCard> {
+  bool hover = false;
   @override
-  Widget build(BuildContext c) => GestureDetector(
-    onTap: () => playSong(s), onLongPress: () => songSheet(c, s),
-    child: SizedBox(width: 150, child: Glass(radius: 18, pad: const EdgeInsets.all(8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        coverBox(s['thumbnail'], 134),
-        const SizedBox(height: 8),
-        Text('${s['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-        Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: sub, fontSize: 12)),
-      ]))));
+  Widget build(BuildContext c) {
+    final s = widget.s;
+    return MouseRegion(cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => hover = true),
+      onExit: (_) => setState(() => hover = false),
+      child: GestureDetector(
+        onTap: () => playSong(s), onLongPress: () => songSheet(c, s),
+        child: AnimatedContainer(duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          width: 150, decoration: BoxDecoration(
+            color: hover ? Colors.white.withOpacity(0.06) : Colors.transparent,
+            borderRadius: BorderRadius.circular(18)),
+          child: Glass(radius: 18, pad: const EdgeInsets.all(8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Stack(children: [
+                coverBox(s['thumbnail'], 134),
+                // Tombol play muncul saat hover (desktop)
+                Positioned(right: 6, bottom: 6, child: AnimatedScale(scale: hover ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 160), curve: Curves.easeOutBack,
+                  child: GestureDetector(onTap: () => playSong(s),
+                    child: Container(width: 36, height: 36,
+                      decoration: BoxDecoration(color: EvelynTheme.navActive(Colors.white), shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 10)]),
+                      child: const Icon(PhosphorIconsFill.play, size: 20, color: Colors.black))))),
+              ]),
+              const SizedBox(height: 8),
+              Text('${s['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: sub, fontSize: 12)),
+            ])))));
+
+  }
 }
 
 class HomePage extends StatefulWidget { const HomePage({super.key}); @override State<HomePage> createState() => _H(); }
