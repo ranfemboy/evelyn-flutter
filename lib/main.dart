@@ -10,6 +10,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:window_manager/window_manager.dart';
+import 'qr_login_desktop.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'playlists.dart';
 import 'player_page.dart';
@@ -391,6 +392,13 @@ class _G extends State<Gate> {
         provBtn('google', const GoogleMark(), c.t('login_google')),
         const SizedBox(height: 12),
         provBtn('github', const GithubMark(), c.t('login_github')),
+        if (Platform.isWindows) ...[
+          const SizedBox(height: 12),
+          TextButton(onPressed: () async {
+            final t = await Navigator.push(c, MaterialPageRoute(builder: (_) => const QrLoginPage()));
+            if (t == true) setState(() => ok = true);
+          }, child: Text('Login pakai QR', style: TextStyle(color: EvelynColors.of(c).sub))),
+        ],
         const SizedBox(height: 18),
         Text(c.t('login_terms'),
           textAlign: TextAlign.center, style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 11)),

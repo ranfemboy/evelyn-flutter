@@ -15,7 +15,7 @@ SetupIconFile=..\windows\runner\resources\app_icon.ico
 WizardStyle=modern
 
 [Files]
-Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 Name: "{group}\EVELYN"; Filename: "{app}\evelyn.exe"

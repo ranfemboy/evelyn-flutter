@@ -9,6 +9,8 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'dart:io' show Platform;
+import 'qr_scan_page.dart';
 
 class SettingsPage extends StatefulWidget {
   final VoidCallback onLogout;
@@ -223,6 +225,17 @@ class _ST extends State<SettingsPage> {
         row(c, PhosphorIconsRegular.waveform, c.t('island'), onTap: toggleIsland,
           trailing: Switch(value: islandOn, onChanged: (_) => toggleIsland())),
       ]),
+      if (Platform.isAndroid) ...[
+        section(c, 'QR Login'),
+        group(c, [
+          row(c, PhosphorIconsRegular.qrCode, 'Scan QR Login (Windows)', onTap: () async {
+            final r = await Navigator.of(c).push(MaterialPageRoute(builder: (_) => const QrScanPage()));
+            if (r is String && r.isNotEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r), behavior: SnackBarBehavior.floating));
+            }
+          }),
+        ]),
+      ],
       section(c, c.t('s_permissions')),
       group(c, [
         row(c, PhosphorIconsRegular.screencast, c.t('overlay'), onTap: () => Island.ask(),
