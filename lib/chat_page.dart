@@ -12,7 +12,8 @@ import 'playlists.dart';
 import 'social_page.dart' show avatarBox;
 import 'theme.dart';
 import 'stickers.dart';
-import 'emoji.dart' show EmojiText, showEmojiPicker, emojiStr, rememberSticker;
+import 'emoji.dart' show EmojiParser, EmojiText, showEmojiPicker, emojiStr, rememberSticker;
+import 'chat_reply.dart' show SwipeReply, ReplyBar, QuoteBlock, TimePill, ReplyStyle, emojiOnlyCount, replyPreviewOf;
 import 'global_chat.dart' show GlobalChatPage;
 import 'user_profile_page.dart' show openProfileSheet;
 import 'socket.dart' show botUserId;
@@ -155,6 +156,9 @@ class _ChatPageState extends State<ChatPage> {
   bool blockedByMe = false;
   bool receipts = true;
   String? wp;
+  Map? _replyTo; // pesan yang dibalas
+  final Map<String, GlobalKey> _keys = {};
+  String _hl = ''; // id pesan yang sedang disorot
 
   @override
   void initState() {
@@ -212,21 +216,37 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _send({Map? retry}) async {
     final text = retry != null ? '${retry['body']}' : _txt.text.trim();
     if (text.isEmpty) return;
+    final rep = retry != null && '${retry['reply_to_id'] ?? ''}'.isNotEmpty
+        ? {'id': '${retry['reply_to_id']}', 'reply_preview': retry['reply_preview']}
+        : _replyTo;
+    Map<String, dynamic>? prev;
+    String? replyId;
+    if (rep != null) {
+      replyId = '${rep['id']}';
+      final src = (rep['reply_preview'] is Map && (rep['reply_preview'] as Map).isNotEmpty)
+          ? Map<String, dynamic>.from(rep['reply_preview'])
+          : replyPreviewOf(Map<String, dynamic>.from(rep)
+            ..['sender_name'] = rep['mine'] == true ? 'Kamu' : _nm(widget.user));
+      prev = src;
+    }
     if (retry != null) {
       setState(() => msgs.remove(retry));
     } else {
       _txt.clear();
+      setState(() => _replyTo = null);
     }
     final tmp = 'tmp${DateTime.now().microsecondsSinceEpoch}';
     final local = <String, dynamic>{
       'id': tmp, 'mine': true, 'body': text, 'read': false, 'pending': true,
       'created_at': DateTime.now().toUtc().toIso8601String(),
+      if (replyId != null) 'reply_to_id': replyId,
+      if (prev != null) 'reply_preview': prev,
     };
     setState(() => msgs.add(local));
     _toBottom(force: true);
     try {
       final r = await http.post(Uri.parse('$apiUrl/chat/${widget.cid}/messages'),
-          headers: hdr, body: jsonEncode({'body': text}));
+          headers: hdr, body: jsonEncode({'body': text, if (replyId != null) 'reply_to_id': replyId}));
       if (!mounted) return;
       if (r.statusCode == 200) {
         final m = Map<String, dynamic>.from(jsonDecode(r.body) as Map);
@@ -616,6 +636,15 @@ class _ChatPageState extends State<ChatPage> {
       context: c,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.reply_rounded),
+            title: const Text('Balas'),
+            onTap: () {
+              Navigator.pop(ctx);
+              setState(() => _replyTo = Map.from(m)
+                ..['sender_name'] = m['mine'] == true ? 'Kamu' : _nm(widget.user));
+            },
+          ),
           if (isText)
             ListTile(
               leading: const Icon(Icons.copy_rounded),
@@ -689,45 +718,107 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  Widget _bubble(BuildContext c, dynamic k, Map m) {
+Widget _bubble(BuildContext c, dynamic k, Map m) {
     if (_isBot) return _botReportCard(c, k, m);
     final mine = m['mine'] == true;
     final failed = m['failed'] == true;
     final pending = m['pending'] == true;
     final maxW = MediaQuery.of(c).size.width * 0.74;
-    String status = '';
-    if (mine) {
-      if (failed) {
-        status = 'Gagal, ketuk untuk kirim ulang';
-      } else if (pending) {
-        status = 'Mengirim...';
-      } else {
-        status = m['read'] == true ? 'Dibaca' : 'Terkirim';
-      }
+    final time = _hm(m['created_at']);
+    final preview = m['reply_preview'] is Map && (m['reply_preview'] as Map).isNotEmpty
+        ? Map<String, dynamic>.from(m['reply_preview']) : null;
+    final hl = _hl == '${m['id']}';
+
+    int? emo;
+    if ((m['type'] == null || m['type'] == 'text') && m['deleted'] != true && preview == null) {
+      emo = emojiOnlyCount('${m['body'] ?? ''}');
     }
-    final Color fg = (mine && m['type'] != 'sticker') ? k.bg : k.fg;
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: GestureDetector(
+
+    Widget body;
+    if (m['type'] == 'sticker') {
+      // stiker: tanpa bubble, 160dp, pill waktu
+      body = Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min, children: [
+          StickerView('${m['body']}', ReplyStyle.stickerBig),
+          TimePill(time: time, mine: mine),
+        ]);
+    } else if (emo != null) {
+      // emoji-saja: tanpa bubble, besar
+      final size = emo == 1 ? ReplyStyle.bigEmoji1 : ReplyStyle.bigEmojiN;
+      body = Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min, children: [
+          emo == 1
+            ? EmojiText('${m['body'] ?? ''}', emojiSize: size)
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final part in EmojiParser.partsOf('${m['body'] ?? ''}'))
+                  if (part.$1 == 'e')
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: ReplyStyle.bigEmojiGap / 2),
+                      child: EmojiText(part.$2, emojiSize: size)),
+              ]),
+          TimePill(time: time, mine: mine),
+        ]);
+    } else {
+      String status = '';
+      if (mine) {
+        if (failed) {
+          status = 'Gagal, ketuk untuk kirim ulang';
+        } else if (pending) {
+          status = 'Mengirim...';
+        } else {
+          status = m['read'] == true ? 'Dibaca' : 'Terkirim';
+        }
+      }
+      final Color fg = mine ? k.bg : k.fg;
+      body = GestureDetector(
         onTap: failed ? () => (m['type'] == 'sticker' ? _sendSticker(retry: m) : (m['bytes'] != null ? _sendImage(retry: m) : _send(retry: m))) : null,
-        onLongPress: () => _actions(c, m),
         child: Container(
           constraints: BoxConstraints(maxWidth: maxW),
           margin: const EdgeInsets.symmetric(vertical: 3),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: m['type'] == 'sticker' ? Colors.transparent : (mine ? k.fg : (wp != null ? k.bg.withOpacity(0.85) : k.sub.withOpacity(0.16))),
+            color: mine ? k.fg : (wp != null ? k.bg.withOpacity(0.85) : k.sub.withOpacity(0.16)),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            if (preview != null)
+              Align(alignment: Alignment.centerLeft, child: QuoteBlock(
+                preview: preview, fg: mine ? k.bg : k.fg,
+                onTap: () => _jumpTo('${m['reply_to_id'] ?? ''}'))),
             _content(c, m, fg),
             const SizedBox(height: 3),
-            Text(mine ? '${_hm(m['created_at'])}  ·  $status' : _hm(m['created_at']),
+            Text(mine ? '$time  ·  $status' : time,
                 style: TextStyle(fontSize: 10, color: fg.withOpacity(0.7))),
           ]),
         ),
-      ),
-    );
+      );
+    }
+
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: KeyedSubtree(
+        key: _keys.putIfAbsent('${m['id']}', () => GlobalKey()),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          decoration: BoxDecoration(color: hl ? Colors.white.withOpacity(0.14) : Colors.transparent,
+            borderRadius: BorderRadius.circular(16)),
+          child: SwipeReply(onReply: () {
+            setState(() => _replyTo = Map.from(m)
+              ..['sender_name'] = m['mine'] == true ? 'Kamu' : _nm(widget.user));
+          }, child: body)),
+      ));
+  }
+
+  /// Ketuk kutipan: scroll ke pesan asli + sorot sekilas.
+  void _jumpTo(String id) {
+    if (id.isEmpty) return;
+    final key = _keys[id];
+    if (key == null || key.currentContext == null) {
+      _snack('Pesan asli tidak ditemukan');
+      return;
+    }
+    Scrollable.ensureVisible(key.currentContext!, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    setState(() => _hl = id);
+    Future.delayed(const Duration(milliseconds: 1100), () { if (mounted) setState(() => _hl = ''); });
   }
 
   Widget _botReportCard(BuildContext c, dynamic k, Map m) {
@@ -800,7 +891,13 @@ class _ChatPageState extends State<ChatPage> {
       Expanded(child: Stack(children: [Positioned.fill(child: _wpLayer()), Positioned.fill(child: body)])),
       if (_isBot) const SizedBox(height: 0) else if (blockedByMe) _blockedBar(k) else SafeArea(
         top: false,
-        child: Padding(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (_replyTo != null && !_isBot)
+            ReplyBar(preview: _replyTo!['reply_preview'] is Map && (_replyTo!['reply_preview'] as Map).isNotEmpty
+                ? Map<String, dynamic>.from(_replyTo!['reply_preview'])
+                : replyPreviewOf(Map<String, dynamic>.from(_replyTo!)),
+              onClose: () => setState(() => _replyTo = null)),
+          Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             IconButton(onPressed: _pickEmoji, icon: Icon(Icons.emoji_emotions_outlined, color: k.fg)),
@@ -827,6 +924,7 @@ class _ChatPageState extends State<ChatPage> {
             IconButton(onPressed: _send, icon: Icon(Icons.send_rounded, color: k.fg)),
           ]),
         ),
+        ]),
       ),
     ]);
   }

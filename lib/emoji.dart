@@ -39,11 +39,12 @@ class EmojiSet {
 class EmojiText extends StatelessWidget {
   final String text;
   final TextStyle? style;
-  const EmojiText(this.text, {super.key, this.style});
+  final double? emojiSize;
+  const EmojiText(this.text, {super.key, this.style, this.emojiSize});
   @override
   Widget build(BuildContext context) => RichText(
     text: TextSpan(children: EmojiParser.spans(text,
-      base: style ?? DefaultTextStyle.of(context).style)));
+      base: style ?? DefaultTextStyle.of(context).style, emojiSize: emojiSize)));
 }
 
 class EmojiParser {
@@ -137,6 +138,9 @@ class EmojiParser {
     flush();
     return out;
   }
+
+  /// Versi publik dari parse() untuk pemakaian luar (mis. baris emoji besar).
+  static List<(String, String)> partsOf(String text) => parse(text);
 
   static List<InlineSpan> spans(String text, {TextStyle? base, double? emojiSize}) {
     final parts = parse(text);

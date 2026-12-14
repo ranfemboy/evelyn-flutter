@@ -4,7 +4,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'emoji.dart' show EmojiText, showEmojiPicker, emojiStr;
+import 'emoji.dart' show EmojiParser, EmojiText, showEmojiPicker, emojiStr;
+import 'chat_reply.dart' show SwipeReply, ReplyBar, QuoteBlock, TimePill, ReplyStyle, emojiOnlyCount, replyPreviewOf;
 import 'main.dart' show apiUrl, token, getJ, Glass, Backdrop, myUid;
 import 'playlists.dart' show coverBox;
 import 'theme.dart';
@@ -28,6 +29,9 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
   bool loaded = false, err = false, sending = false;
   int page = 0;
   bool more = false;
+  Map? replyTo;
+  final Map<String, GlobalKey> keys = {};
+  String hl = '';
   final ctrl = TextEditingController();
   final scroll = ScrollController();
   Timer? pollT;
@@ -81,10 +85,21 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
   Future<void> _send() async {
     final body = ctrl.text.trim();
     if (body.isEmpty || sending) return;
-    setState(() => sending = true);
+    final rep = replyTo;
+    Map<String, dynamic>? prev;
+    String? replyId;
+    if (rep != null) {
+      replyId = '${rep['id']}';
+      prev = rep['reply_preview'] is Map && (rep['reply_preview'] as Map).isNotEmpty
+          ? Map<String, dynamic>.from(rep['reply_preview'])
+          : replyPreviewOf(Map<String, dynamic>.from(rep)
+            ..['sender_name'] = rep['mine'] == true ? 'Kamu'
+              : '${(rep['user'] is Map ? (rep['user'] as Map)['display_name'] : '') ?? rep['display_name'] ?? ''}');
+    }
+    setState(() { sending = true; replyTo = null; });
     try {
       final r = await http.post(Uri.parse('$apiUrl/chat/global/messages'), headers: hdr,
-        body: jsonEncode({'body': body}));
+        body: jsonEncode({'body': body, if (replyId != null) 'reply_to_id': replyId}));
       if (!mounted) return;
       if (r.statusCode == 200) {
         ctrl.clear();
@@ -137,6 +152,11 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
                 }, child: ListView.builder(controller: scroll, padding: const EdgeInsets.fromLTRB(12, 8, 12, 120),
                   itemCount: items.length,
                   itemBuilder: (_, i) => _bubble(Map.from(items[i]), k)))),
+        // Bar balas
+        if (replyTo != null)
+          ReplyBar(preview: replyTo!['reply_preview'] is Map && (replyTo!['reply_preview'] as Map).isNotEmpty
+              ? Map<String, dynamic>.from(replyTo!['reply_preview']) : replyPreviewOf(replyTo!),
+            onClose: () => setState(() => replyTo = null)),
         // Kolom ketik
         Container(margin: const EdgeInsets.fromLTRB(12, 6, 12, 12), padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(color: Colors.white.withOpacity(0.08),
@@ -166,34 +186,80 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
     ]));
   }
 
-  Widget _bubble(Map m, k) {
-    final u = (m['user'] ?? {}) as Map;
-    // 'mine' ditentukan di klien dari auth uid, bukan flag server (echo realtime mine:false).
-    final mine = '${u['id']}' == myUid;
+Widget _bubble(Map m, k) {
+    final mine = m['mine'] == true;
     final deleted = m['deleted'] == true;
-    return Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(
-      mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.end, children: [
-      if (!mine) ...[
-        GestureDetector(onTap: () => _openProfile(u), child: coverBox(u['avatar_url'], 30, radius: 99)),
-        const SizedBox(width: 8),
-      ],
-      Flexible(child: GestureDetector(
-        child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
-          decoration: BoxDecoration(color: mine ? k.fg.withOpacity(0.22) : Colors.white.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(16), border: Border.all(color: k.fg.withOpacity(0.12))),
-          child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+    final u = m['user'] is Map ? Map.from(m['user']) : <String, dynamic>{};
+    final preview = m['reply_preview'] is Map && (m['reply_preview'] as Map).isNotEmpty
+        ? Map<String, dynamic>.from(m['reply_preview']) : null;
+    int? emo;
+    if (!deleted && preview == null) emo = emojiOnlyCount('${m['body'] ?? ''}');
+
+    Widget body;
+    if (emo != null) {
+      final size = emo == 1 ? ReplyStyle.bigEmoji1 : ReplyStyle.bigEmojiN;
+      body = Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min, children: [
+          if (!mine) GestureDetector(onTap: () => _openProfile(u),
+            child: Text('${u['display_name'] ?? u['username'] ?? '?'}',
+              style: TextStyle(color: k.sub, fontSize: 12, fontWeight: FontWeight.w700))),
+          emo == 1
+            ? EmojiText('${m['body'] ?? ''}', emojiSize: size)
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final part in EmojiParser.partsOf('${m['body'] ?? ''}'))
+                  if (part.$1 == 'e')
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: ReplyStyle.bigEmojiGap / 2),
+                      child: EmojiText(part.$2, emojiSize: size)),
+              ]),
+          TimePill(time: _hm(m['created_at']), mine: mine),
+        ]);
+    } else {
+      body = Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.74),
+        decoration: BoxDecoration(color: mine ? k.fg.withOpacity(0.22) : Colors.white.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(16), border: Border.all(color: k.fg.withOpacity(0.12))),
+        child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min, children: [
             if (!mine) GestureDetector(onTap: () => _openProfile(u),
               child: Text('${u['display_name'] ?? u['username'] ?? '?'} • ${_hm(m['created_at'])}',
                 style: TextStyle(color: k.sub, fontSize: 11, fontWeight: FontWeight.w700))),
+            if (preview != null)
+              QuoteBlock(preview: preview, fg: k.fg,
+                onTap: () => _jumpTo('${m['reply_to_id'] ?? ''}')),
             const SizedBox(height: 2),
             EmojiText(deleted ? 'Pesan dihapus' : '${m['body'] ?? ''}',
               style: TextStyle(color: deleted ? k.sub : k.fg, fontSize: 14.5, height: 1.3,
                 fontStyle: deleted ? FontStyle.italic : FontStyle.normal)),
             if (mine) Text(_hm(m['created_at']), style: TextStyle(color: k.sub, fontSize: 10)),
-          ])))),
-    ]));
+          ]));
+    }
+
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: KeyedSubtree(
+        key: keys.putIfAbsent('${m['id']}', () => GlobalKey()),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          decoration: BoxDecoration(color: hl == true ? Colors.white.withOpacity(0.14) : Colors.transparent,
+            borderRadius: BorderRadius.circular(16)),
+          child: SwipeReply(onReply: () {
+            setState(() => replyTo = Map.from(m)
+              ..['mine'] = mine
+              ..['sender_name'] = mine ? 'Kamu' : '${u['display_name'] ?? u['username'] ?? '?'}');
+          }, child: body)),
+      ));
+  }
+
+  void _jumpTo(String id) {
+    if (id.isEmpty) return;
+    final key = keys[id];
+    if (key == null || key.currentContext == null) {
+      _snack('Pesan asli tidak ditemukan');
+      return;
+    }
+    Scrollable.ensureVisible(key.currentContext!, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    setState(() => hl = id);
+    Future.delayed(const Duration(milliseconds: 1100), () { if (mounted) setState(() => hl = ''); });
   }
 
   void _openProfile(Map u) {
