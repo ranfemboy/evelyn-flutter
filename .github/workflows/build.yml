@@ -76,6 +76,7 @@ jobs:
           name: evelyn-apk
           path: build/app/outputs/flutter-apk/*.apk
       - name: Publikasi APK ke Releases
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
