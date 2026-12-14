@@ -12,6 +12,7 @@ import 'playlists.dart';
 import 'social_page.dart' show avatarBox;
 import 'theme.dart';
 import 'stickers.dart';
+import 'emoji.dart' show EmojiText, showEmojiPicker, emojiStr, rememberSticker;
 import 'global_chat.dart' show GlobalChatPage;
 import 'user_profile_page.dart' show openProfileSheet;
 import 'socket.dart' show botUserId;
@@ -273,7 +274,7 @@ class _ChatPageState extends State<ChatPage> {
       );
     }
     if (m['type'] == 'sticker') return StickerView('${m['body']}', 120);
-    return Text('${m['body'] ?? ''}', style: TextStyle(color: fg));
+    return EmojiText('${m['body'] ?? ''}', style: TextStyle(color: fg));
   }
 
   Future<void> _pickImage() async {
@@ -336,6 +337,18 @@ class _ChatPageState extends State<ChatPage> {
     if (id != null) await _sendSticker(id: id);
   }
 
+  Future<void> _pickEmoji() async {
+    final code = await showEmojiPicker(context, (_) {});
+    if (code == null || !mounted) return;
+    final txt = emojiStr(code);
+    final sel = _txt.selection;
+    final base = sel.isValid ? _txt.value.selection : const TextSelection.collapsed(offset: -1);
+    final pos = base.start < 0 ? _txt.text.length : base.start;
+    final newText = _txt.text.replaceRange(pos.clamp(0, _txt.text.length), pos.clamp(0, _txt.text.length), txt);
+    _txt.value = TextEditingValue(text: newText,
+      selection: TextSelection.collapsed(offset: pos + txt.length));
+  }
+
   Future<void> _sendSticker({String? id, Map? retry}) async {
     final String sid = id ?? '${retry!['body']}';
     if (retry != null) {
@@ -353,6 +366,7 @@ class _ChatPageState extends State<ChatPage> {
           headers: hdr, body: jsonEncode({'sticker': sid}));
       if (!mounted) return;
       if (r.statusCode == 200) {
+        rememberSticker(sid);
         final m = Map<String, dynamic>.from(jsonDecode(r.body) as Map);
         setState(() {
           msgs.removeWhere((e) => e['id'] == tmp);
@@ -789,6 +803,7 @@ class _ChatPageState extends State<ChatPage> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            IconButton(onPressed: _pickEmoji, icon: Icon(Icons.emoji_emotions_outlined, color: k.fg)),
             IconButton(onPressed: _pickSticker, icon: Icon(Icons.sticky_note_2_outlined, color: k.fg)),
             IconButton(onPressed: _pickImage, icon: Icon(Icons.image_rounded, color: k.fg)),
             Expanded(

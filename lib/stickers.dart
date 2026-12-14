@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'emoji.dart' show recentStickers, clearStickerHistory, rememberSticker;
 
 const kStickerCats = <String, List<String>>{
   'Musik': ['headphone', 'vinyl', 'note', 'eq', 'mic'],
@@ -32,11 +33,18 @@ class _StickerSheet extends StatefulWidget {
 }
 
 class _StickerSheetState extends State<_StickerSheet> {
-  String cat = kStickerCats.keys.first;
+  String cat = 'Terbaru';
+  List<String> recent = [];
+
+  @override
+  void initState() {
+    super.initState();
+    recentStickers().then((v) { if (mounted) setState(() => recent = v); });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final ids = kStickerCats[cat] ?? const <String>[];
+    final ids = cat == 'Terbaru' ? recent : (kStickerCats[cat] ?? const <String>[]);
     return SafeArea(
       child: SizedBox(
         height: 340,
@@ -44,25 +52,50 @@ class _StickerSheetState extends State<_StickerSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
             child: Row(children: [
+              ChoiceChip(
+                label: const Text('Terbaru'),
+                selected: cat == 'Terbaru',
+                onSelected: (_) async {
+                  final v = await recentStickers();
+                  if (mounted) setState(() { cat = 'Terbaru'; recent = v; });
+                },
+              ),
               for (final k in kStickerCats.keys)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(left: 8),
                   child: ChoiceChip(
                     label: Text(k),
                     selected: cat == k,
                     onSelected: (_) => setState(() => cat = k),
                   ),
                 ),
+              const Spacer(),
+              if (cat == 'Terbaru')
+                IconButton(icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  tooltip: 'Hapus riwayat',
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
+                      backgroundColor: Colors.black,
+                      title: const Text('Hapus riwayat stiker?', style: TextStyle(color: Colors.white)),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(_, false), child: const Text('Batal')),
+                        TextButton(onPressed: () => Navigator.pop(_, true), child: const Text('Hapus')),
+                      ]));
+                    if (ok == true) { await clearStickerHistory(); if (context.mounted) Navigator.pop(context); }
+                  }),
             ]),
           ),
           Expanded(
-            child: GridView.count(
+            child: ids.isEmpty
+              ? Center(child: Text(cat == 'Terbaru' ? 'Belum ada stiker dikirim'
+                  : '', style: const TextStyle(color: Colors.white38)))
+              : GridView.count(
               crossAxisCount: 4,
               padding: const EdgeInsets.all(12),
               children: [
                 for (final id in ids)
                   GestureDetector(
-                    onTap: () => Navigator.pop(context, id),
+                    onTap: () { rememberSticker(id); Navigator.pop(context, id); },
                     child: Padding(padding: const EdgeInsets.all(6), child: StickerView(id, 64)),
                   ),
               ],

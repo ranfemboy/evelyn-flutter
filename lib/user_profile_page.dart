@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'main.dart' show apiUrl, token, hdr, getJ, openPage, playContext;
 import 'profile_style.dart';
+import 'emoji.dart' show EmojiText;
 import 'chat_page.dart' show ChatPage;
 import 'report_dialog.dart';
 
@@ -231,7 +232,7 @@ class _MainTab extends StatelessWidget {
     return ListView(padding: const EdgeInsets.all(16), children: [
       if (bio.trim().isNotEmpty) ...[
         _sectionTitle('Bio'),
-        Text(bio, style: const TextStyle(color: Colors.white, height: 1.4)),
+        EmojiText(bio, style: const TextStyle(color: Colors.white, height: 1.4)),
         const SizedBox(height: 18),
       ],
       if (!isSelf) _MutualSection(u: u),

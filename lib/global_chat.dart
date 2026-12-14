@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'emoji.dart' show EmojiText, showEmojiPicker, emojiStr;
 import 'main.dart' show apiUrl, token, getJ, Glass, Backdrop, myUid;
 import 'playlists.dart' show coverBox;
 import 'theme.dart';
@@ -146,6 +147,17 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
               style: TextStyle(color: k.fg, fontSize: 14.5),
               decoration: InputDecoration(hintText: 'Tulis pesan...', hintStyle: TextStyle(color: k.sub),
                 border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12)))),
+            IconButton(icon: const Icon(Icons.emoji_emotions_outlined, color: Colors.white54),
+              onPressed: () async {
+                final code = await showEmojiPicker(context, (_) {});
+                if (code == null || !context.mounted) return;
+                final cur = ctrl.text;
+                final pos = ctrl.selection.isValid && ctrl.selection.start >= 0 ? ctrl.selection.start : cur.length;
+                final t = emojiStr(code);
+                ctrl.value = TextEditingValue(
+                  text: cur.replaceRange(pos.clamp(0, cur.length), pos.clamp(0, cur.length), t),
+                  selection: TextSelection.collapsed(offset: pos + t.length));
+              }),
             IconButton(icon: sending
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
               : Icon(Icons.send_rounded, color: k.fg), onPressed: _send),
@@ -176,7 +188,7 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
               child: Text('${u['display_name'] ?? u['username'] ?? '?'} • ${_hm(m['created_at'])}',
                 style: TextStyle(color: k.sub, fontSize: 11, fontWeight: FontWeight.w700))),
             const SizedBox(height: 2),
-            Text(deleted ? 'Pesan dihapus' : '${m['body'] ?? ''}',
+            EmojiText(deleted ? 'Pesan dihapus' : '${m['body'] ?? ''}',
               style: TextStyle(color: deleted ? k.sub : k.fg, fontSize: 14.5, height: 1.3,
                 fontStyle: deleted ? FontStyle.italic : FontStyle.normal)),
             if (mine) Text(_hm(m['created_at']), style: TextStyle(color: k.sub, fontSize: 10)),
