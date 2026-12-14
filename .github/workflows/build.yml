@@ -1,7 +1,13 @@
 name: Build APK
 on:
   push:
-    branches: [main, ui-wip]
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'pubspec.yaml'
+      - 'tool/**'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 permissions:
   contents: write
