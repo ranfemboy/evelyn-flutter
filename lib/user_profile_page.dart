@@ -1,8 +1,8 @@
-// Profil pengguna gaya Discord mobile (Tugas 1): modal bottom sheet ~90%,
+// Profil pengguna gaya Discord mobile (Tugas 1): modal bottom sheet ~92%,
 // banner + avatar overlap + 3 tab (Main / Playlist / Activity).
 // Dipertahankan: bendera laporan + bottom sheet laporan, tombol Pesan,
 // TANPA email/nomor HP, baris hanya tampil jika datanya ada.
-// Ukuran & label di profile_style.dart.
+// Semua ukuran/label di profile_style.dart.
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -74,6 +74,8 @@ class _UserProfilePageState extends State<UserProfilePage> {
   @override
   Widget build(BuildContext c) {
     final isSelf = u?['self'] == true;
+    // Perbaikan: sheet TIDAK memotong isi (avatar boleh keluar batas stack);
+    // sudut atas dibulatkan lewat ClipRRect khusus banner.
     return DraggableScrollableSheet(
       initialChildSize: ProfileStyle.sheetFactor,
       maxChildSize: ProfileStyle.sheetFactor,
@@ -82,7 +84,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
         decoration: const BoxDecoration(
           color: ProfileStyle.sheetBg,
           borderRadius: BorderRadius.vertical(top: Radius.circular(ProfileStyle.sheetRadius))),
-        clipBehavior: Clip.antiAlias,
         child: DefaultTabController(length: ProfileStyle.tabs.length, child: Column(children: [
           Expanded(child: loading
             ? const Center(child: SizedBox(width: 26, height: 26,
@@ -119,10 +120,11 @@ class _UserProfilePageState extends State<UserProfilePage> {
   }
 
   Widget _header(bool isSelf) => SliverToBoxAdapter(child: Column(children: [
-    Stack(children: [
-      // Banner (full width, ~120dp, rounded atas; gradien fallback)
-      Column(children: [
-        Container(height: ProfileStyle.bannerH, width: double.infinity,
+    Stack(clipBehavior: Clip.none, children: [
+      // Banner (lebar penuh, 120dp, sudut atas rounded ikut sheet, BoxFit.cover)
+      ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(ProfileStyle.sheetRadius)),
+        child: Container(height: ProfileStyle.bannerH, width: double.infinity,
           decoration: BoxDecoration(
             color: Colors.transparent,
             image: '${u?['banner_url'] ?? ''}'.isNotEmpty
@@ -132,18 +134,18 @@ class _UserProfilePageState extends State<UserProfilePage> {
               ? null
               : const LinearGradient(colors: ProfileStyle.bannerFallback,
                   begin: Alignment.topLeft, end: Alignment.bottomRight))),
-        const SizedBox(height: ProfileStyle.avatarR), // ruang untuk avatar overlap
-      ]),
-      // Handle putih kecil di tengah atas
+      ),
+      // Handle putih kecil di tengah atas, menimpa banner
       Positioned(top: 6, left: (MediaQuery.of(context).size.width - ProfileStyle.handleW) / 2,
         child: Container(width: ProfileStyle.handleW, height: ProfileStyle.handleH,
           decoration: BoxDecoration(color: Colors.white.withOpacity(0.9),
             borderRadius: BorderRadius.circular(99)))),
-      // Bendera laporan (hanya profil orang lain)
+      // Bendera laporan: kotak rounded 36dp, latar hitam 54% (terlihat di banner gelap/terang)
       if (!isSelf)
-        Positioned(top: 10, right: 12, child: _flagBtn()),
-      // Avatar bulat 72dp + cincin 4dp warna latar sheet, rata kiri
-      Positioned(top: ProfileStyle.bannerH - ProfileStyle.avatarR,
+        Positioned(top: ProfileStyle.flagMargin, right: ProfileStyle.flagMargin,
+          child: _flagBtn()),
+      // Avatar 72dp + ring 4dp (total 80dp), separuh di atas banner, rata kiri
+      Positioned(top: ProfileStyle.bannerH - ProfileStyle.avatarTotal / 2,
         left: ProfileStyle.avatarLeft, child: _avatar()),
     ]),
     _identityBlock,
@@ -152,15 +154,16 @@ class _UserProfilePageState extends State<UserProfilePage> {
   Widget _flagBtn() => GestureDetector(
     onTap: reported ? null : _report,
     child: Container(width: ProfileStyle.flagBtn, height: ProfileStyle.flagBtn,
-      decoration: BoxDecoration(color: Colors.black.withOpacity(0.45),
-        borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: Colors.black.withOpacity(0.54),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withOpacity(0.18), width: 1)),
       child: Icon(reported ? Icons.flag_rounded : Icons.flag_outlined,
-        size: 18, color: reported ? Colors.white38 : Colors.white)),
+        size: 19, color: reported ? Colors.white38 : Colors.white)),
   );
 
   Widget _avatar() {
     final name = '${u?['display_name'] ?? u?['username'] ?? ''}';
-    return Stack(children: [
+    return Stack(clipBehavior: Clip.none, children: [
       Container(padding: const EdgeInsets.all(ProfileStyle.avatarRing),
         decoration: const BoxDecoration(color: ProfileStyle.sheetBg, shape: BoxShape.circle),
         child: CircleAvatar(radius: ProfileStyle.avatarR,
@@ -170,9 +173,9 @@ class _UserProfilePageState extends State<UserProfilePage> {
             ? Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))
             : null)),
-      // Titik status online (hanya jika data ada: now != null dianggap aktif)
+      // Titik status 16dp + ring 3dp (jika datanya ada)
       if (u?['now'] != null)
-        Positioned(right: 0, bottom: 0, child: Container(width: 14, height: 14,
+        Positioned(right: 0, bottom: 0, child: Container(width: 16, height: 16,
           decoration: BoxDecoration(color: Colors.white,
             shape: BoxShape.circle, border: Border.all(color: ProfileStyle.sheetBg, width: 3)))),
     ]);
@@ -198,20 +201,19 @@ class _UserProfilePageState extends State<UserProfilePage> {
             style: const TextStyle(color: Colors.white70, fontSize: 13))),
         ])),
       const SizedBox(height: 12),
-      Row(children: [
-        Expanded(child: _bigBtn(
-          u?['self'] == true ? Icons.edit_outlined : Icons.chat_bubble_outline_rounded,
-          u?['self'] == true ? 'Edit profil' : 'Pesan',
-          u?['self'] == true ? null : _openChat)),
-      ]),
+      SizedBox(width: double.infinity, height: ProfileStyle.actionH, child: _bigBtn(
+        u?['self'] == true ? Icons.edit_outlined : Icons.chat_bubble_outline_rounded,
+        u?['self'] == true ? 'Edit profil' : 'Pesan',
+        u?['self'] == true ? null : _openChat)),
+      const SizedBox(height: 4),
     ]));
 
+  // Tombol lebar penuh terisi (tanpa garis tepi)
   Widget _bigBtn(IconData i, String label, VoidCallback? f) => GestureDetector(
     onTap: f,
-    child: Container(height: 44,
-      decoration: BoxDecoration(color: ProfileStyle.darkGray,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.10))),
+    child: Container(height: ProfileStyle.actionH,
+      decoration: BoxDecoration(color: ProfileStyle.actionBg,
+        borderRadius: BorderRadius.circular(12)),
       alignment: Alignment.center,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(i, size: 18, color: f == null ? Colors.white38 : Colors.white),
@@ -277,7 +279,7 @@ class _MutualSectionState extends State<_MutualSection> {
             backgroundImage: '${m['avatar_url'] ?? ''}'.isNotEmpty
               ? NetworkImage('${m['avatar_url']}') : null,
             child: '${m['avatar_url'] ?? ''}'.isEmpty
-              ? Text('${('${m['display_name'] ?? ''}')}'.isNotEmpty
+              ? Text('${m['display_name'] ?? ''}'.isNotEmpty
                   ? '${m['display_name']}'[0].toUpperCase() : '?',
                   style: const TextStyle(color: Colors.white)) : null),
           title: Text('${m['display_name'] ?? ''}', maxLines: 1,
@@ -312,39 +314,84 @@ class _PlaylistTabState extends State<_PlaylistTab> {
       final l = sn.data ?? [];
       if (l.isEmpty) return const Center(child: Text('Belum ada playlist yang dipublikasikan',
         style: TextStyle(color: Colors.white38)));
+      // lebar kolom dihitung dari lebar layar (bukan aspect ratio tebakan)
+      final colW = (MediaQuery.of(c).size.width
+        - ProfileStyle.plPaddingH * 2 - ProfileStyle.plGap) / ProfileStyle.plColumns;
+      final delegate = SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: ProfileStyle.plColumns,
+        mainAxisExtent: colW + ProfileStyle.plTextH,
+        mainAxisSpacing: ProfileStyle.plGap, crossAxisSpacing: ProfileStyle.plGap);
       return GridView.builder(
-        padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: ProfileStyle.plColumns,
-          childAspectRatio: 0.85, mainAxisSpacing: 14, crossAxisSpacing: 14),
-        itemCount: l.length,
-        itemBuilder: (_, i) => _plCard(c, l[i]));
+        padding: const EdgeInsets.symmetric(horizontal: ProfileStyle.plPaddingH, vertical: 12),
+        gridDelegate: delegate, itemCount: l.length,
+        itemBuilder: (_, i) => _PlCard(uid: '${widget.u?['id']}', p: Map<String, dynamic>.from(l[i])));
     });
-  Widget _skeleton(BuildContext c) => GridView.builder(
-    padding: const EdgeInsets.all(16),
-    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: ProfileStyle.plColumns, childAspectRatio: 0.85,
-      mainAxisSpacing: 14, crossAxisSpacing: 14),
-    itemCount: 4,
-    itemBuilder: (_, __) => Container(decoration: BoxDecoration(
-      color: Colors.white.withOpacity(0.05),
-      borderRadius: BorderRadius.circular(ProfileStyle.plRadius))));
-  Widget _plCard(BuildContext c, Map p) => GestureDetector(
+  Widget _skeleton(BuildContext c) {
+    final colW = (MediaQuery.of(c).size.width
+      - ProfileStyle.plPaddingH * 2 - ProfileStyle.plGap) / ProfileStyle.plColumns;
+    return GridView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: ProfileStyle.plPaddingH, vertical: 12),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: ProfileStyle.plColumns,
+        mainAxisExtent: colW + ProfileStyle.plTextH,
+        mainAxisSpacing: ProfileStyle.plGap, crossAxisSpacing: ProfileStyle.plGap),
+      itemCount: 4,
+      itemBuilder: (_, __) => Container(decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(ProfileStyle.plRadius))));
+  }
+}
+
+// Kartu playlist: sampul persegi selebar kolom penuh.
+// Cover: cover_url playlist -> thumbnail lagu pertama (lazy) -> placeholder ikon.
+class _PlCard extends StatefulWidget {
+  final String uid; final Map<String, dynamic> p;
+  const _PlCard({required this.uid, required this.p});
+  @override State<_PlCard> createState() => _PlCardState();
+}
+
+class _PlCardState extends State<_PlCard> {
+  String thumb = '';
+  bool tried = false;
+  @override
+  void initState() {
+    super.initState();
+    thumb = '${widget.p['cover'] ?? ''}';
+    if (thumb.isEmpty) _firstThumb();
+  }
+  Future<void> _firstThumb() async {
+    if (tried) return;
+    tried = true;
+    try {
+      final x = await getJ('/users/$uid/playlists/${widget.p['id']}');
+      final songs = x is Map ? (x['songs'] ?? []) as List : [];
+      final t = songs.isNotEmpty ? '${songs.first['thumbnail'] ?? ''}' : '';
+      if (t.isNotEmpty && mounted) setState(() => thumb = t);
+    } catch (_) {}
+  }
+  String get uid => widget.uid;
+  @override
+  Widget build(BuildContext c) => GestureDetector(
     onTap: () => Navigator.of(c).push(MaterialPageRoute(
-      builder: (_) => _PublicPlaylistPage(uid: '${widget.u?['id']}', pl: p))),
+      builder: (_) => _PublicPlaylistPage(uid: uid, pl: widget.p))),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: Container(decoration: BoxDecoration(
+      Expanded(child: ClipRRect(
         borderRadius: BorderRadius.circular(ProfileStyle.plRadius),
-        color: Colors.white.withOpacity(0.06),
-        image: '${p['cover'] ?? ''}'.isNotEmpty
-          ? DecorationImage(image: NetworkImage('${p['cover']}'), fit: BoxFit.cover) : null),
-        child: '${p['cover'] ?? ''}'.isEmpty
-          ? const Icon(Icons.queue_music_rounded, color: Colors.white24, size: 34) : null)),
+        child: SizedBox.expand(child: thumb.isNotEmpty
+          ? Image.network(thumb, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _placeholder())
+          : _placeholder()))),
       const SizedBox(height: 6),
-      Text('${p['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-      Text('${p['count'] ?? 0} lagu', style: TextStyle(color: Colors.white.withOpacity(0.45), fontSize: 12)),
+      // judul bisa berisi emoji -> render gaya Apple
+      EmojiText('${widget.p['name'] ?? ''}',
+        style: const TextStyle(color: Colors.white, fontSize: 15,
+          fontWeight: FontWeight.w600)),
+      Text('${widget.p['count'] ?? 0} lagu',
+        style: TextStyle(color: Colors.white.withOpacity(0.45), fontSize: 13)),
     ]));
+  Widget _placeholder() => Container(color: ProfileStyle.darkGray,
+    alignment: Alignment.center,
+    child: const Icon(Icons.queue_music_rounded, color: Colors.white24, size: 40));
 }
 
 // Detail playlist publik read-only (daftar lagu, putar, putar acak)
