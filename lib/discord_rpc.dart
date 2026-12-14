@@ -51,7 +51,17 @@ class DiscordRpc {
       final Client c = Client(clientId: _appId!);
       final Transport t = Transport.create(c);
       await t.connect();
+      t.events.stream.listen((Event e) {
+        if (e.type == 'close') {
+          _teardown();
+        }
+      });
       _transport = t;
+      // Discord baru jalan setelah app dibuka — kirim ulang aktivitas terakhir.
+      final Activity? last = _lastAct;
+      if (last != null) {
+        _sendRaw(t, last);
+      }
     } catch (_) {
       // Discord belum berjalan — coba lagi nanti, tanpa crash.
       _retry?.cancel();
@@ -61,25 +71,32 @@ class DiscordRpc {
     }
   }
 
+  void _sendRaw(Transport t, Activity? activity) {
+    t.send(<String, Object?>{
+      'cmd': DiscordCommands.setActivity.name,
+      'args': <String, Object?>{
+        'pid': pid,
+        'activity': activity?.toJson(),
+      },
+      'evt': null,
+      'nonce': DateTime.now().microsecondsSinceEpoch.toString(),
+    });
+  }
+
   Future<void> _send(Activity? activity) async {
+    _lastAct = activity;
     await _connect();
     final Transport? t = _transport;
     if (t == null) return;
     try {
-      t.send(<String, Object?>{
-        'cmd': DiscordCommands.setActivity.name,
-        'args': <String, Object?>{
-          'pid': pid,
-          'activity': activity?.toJson(),
-        },
-        'evt': null,
-        'nonce': DateTime.now().microsecondsSinceEpoch.toString(),
-      });
+      _sendRaw(t, activity);
     } catch (_) {
       // Koneksi mati — reset supaya update berikutnya reconnect.
       await _teardown();
     }
   }
+
+  Activity? _lastAct;
 
   /// Status musik. Saat [playing] false, presence dihapus.
   Future<void> updateMusic({
