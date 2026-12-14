@@ -6,12 +6,12 @@ DefaultDirName={autopf}\EVELYN
 DefaultGroupName=EVELYN
 UninstallDisplayName=EVELYN
 OutputBaseFilename=Evelyn_Setup
-OutputDir=installer
+OutputDir=..\installer
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
-SetupIconFile=windows\runner\resources\app_icon.ico
+SetupIconFile=..\windows\runner\resources\app_icon.ico
 WizardStyle=modern
 
 [Files]
