@@ -13,6 +13,10 @@ import 'social_page.dart' show avatarBox;
 import 'theme.dart';
 import 'stickers.dart';
 import 'global_chat.dart' show GlobalChatPage;
+import 'user_profile_page.dart';
+import 'socket.dart' show botUserId;
+import 'user_profile_page.dart';
+import 'socket.dart' show botUserId;
 import 'report_dialog.dart';
 import 'socket.dart';
 
@@ -631,10 +635,21 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  bool get _isBot => '${widget.user['id']}' == botUserId;
+
   Widget _header(BuildContext c, dynamic k) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        GestureDetector(onTap: () => Navigator.of(c).push(MaterialPageRoute(
+            builder: (_) => UserProfilePage(userId: '${widget.user['id']}'))),
+          child: Row(children: [
+            avatarBox(widget.user['avatar_url'], 16),
+            const SizedBox(width: 8),
+            Flexible(child: Text(_nm(widget.user), maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: k.fg, fontWeight: FontWeight.w700))),
+          ])),
+        const Spacer(),
         IconButton(tooltip: 'Wallpaper', onPressed: _wpSheet, icon: Icon(Icons.wallpaper_rounded, color: k.sub)),
         PopupMenuButton<String>(
           onSelected: _menu,
@@ -662,6 +677,7 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Widget _bubble(BuildContext c, dynamic k, Map m) {
+    if (_isBot) return _botReportCard(c, k, m);
     final mine = m['mine'] == true;
     final failed = m['failed'] == true;
     final pending = m['pending'] == true;
@@ -701,6 +717,47 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  Widget _botReportCard(BuildContext c, dynamic k, Map m) {
+    final body = '${m['body'] ?? ''}';
+    String? line(String pre) {
+      final i = body.indexOf(pre);
+      if (i < 0) return null;
+      final rest = body.substring(i + pre.length);
+      return rest.split('\n').first.trim();
+    }
+    final pelapor = line('Pelapor: ');
+    final dilaporkan = line('Dilaporkan: ');
+    final alasan = line('Alasan: ');
+    final catatan = line('Catatan: ');
+    final ruang = body.startsWith('LAPORAN BARU (Global)') ? 'Global' : 'Private';
+    return Container(margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.white.withOpacity(0.07),
+        borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withOpacity(0.14))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.flag_rounded, size: 16, color: k.fg),
+          const SizedBox(width: 6),
+          Text('Laporan $ruang', style: TextStyle(color: k.fg, fontSize: 12.5, fontWeight: FontWeight.w800)),
+          const Spacer(),
+          Text(_hm(m['created_at']), style: TextStyle(color: k.sub, fontSize: 10)),
+        ]),
+        const SizedBox(height: 8),
+        Text('Pelapor: ${pelapor ?? '-'}', style: TextStyle(color: k.fg, fontSize: 13)),
+        GestureDetector(onTap: () => Navigator.of(c).push(MaterialPageRoute(
+            builder: (_) => UserProfilePage(userId: '${widget.user['id']}'))),
+          child: Text('Dilaporkan: ${dilaporkan ?? '-'}',
+            style: TextStyle(color: k.fg, fontSize: 13, decoration: TextDecoration.underline))),
+        if (alasan != null) Padding(padding: const EdgeInsets.only(top: 4),
+          child: Text('Alasan: $alasan', style: TextStyle(color: k.sub, fontSize: 12.5))),
+        if (catatan != null) Text('Catatan: $catatan', style: TextStyle(color: k.sub, fontSize: 12.5)),
+        if ('${m['body']}'.contains('Pesan: ')) Padding(padding: const EdgeInsets.only(top: 6),
+          child: Text('${m['body']}'.split('Pesan: ').last.split('\n').first,
+            maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: k.sub, fontSize: 12.5, fontStyle: FontStyle.italic))),
+      ]));
+  }
+
   @override
   Widget build(BuildContext c) {
     final k = EvelynColors.of(c);
@@ -710,7 +767,7 @@ class _ChatPageState extends State<ChatPage> {
     } else if (err && msgs.isEmpty) {
       body = Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Gagal memuat. Pastikan kalian masih saling follow.', style: TextStyle(color: k.sub)),
+          Text(_isBot ? 'Gagal memuat laporan.' : 'Gagal memuat. Pastikan kalian masih saling follow.', style: TextStyle(color: k.sub)),
           TextButton(onPressed: () { setState(() => loaded = false); _fetch(); }, child: const Text('Coba lagi')),
         ]),
       );
@@ -729,7 +786,7 @@ class _ChatPageState extends State<ChatPage> {
     return Column(children: [
       _header(c, k),
       Expanded(child: Stack(children: [Positioned.fill(child: _wpLayer()), Positioned.fill(child: body)])),
-      if (blockedByMe) _blockedBar(k) else SafeArea(
+      if (_isBot) const SizedBox(height: 0) else if (blockedByMe) _blockedBar(k) else SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),

@@ -598,6 +598,29 @@ class _WatchPageState extends State<WatchPage> {
   Widget _ctrlBtn(IconData i, String tip, VoidCallback? f, {double size = 30, Color color = Colors.white}) =>
     IconButton(icon: Icon(i, size: size, color: color), tooltip: tip, onPressed: f);
 
+  // Kotak player 16:9: loading / error / video. Halaman di sekitarnya tetap interaktif.
+  Widget _playerBox() {
+    if (loading && vc == null) {
+      return AspectRatio(aspectRatio: 16 / 9, child: Container(color: Colors.black,
+        child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+          const SizedBox(height: 10),
+          const Text('Memuat video...', style: TextStyle(color: Colors.white54, fontSize: 12)),
+        ]))));
+    }
+    if (_err.isNotEmpty && vc == null) {
+      return AspectRatio(aspectRatio: 16 / 9, child: Container(color: Colors.black,
+        child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.error_outline_rounded, color: Colors.white54),
+          const SizedBox(height: 8),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(_err, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 12))),
+          TextButton(onPressed: _load, child: const Text('Coba lagi', style: TextStyle(color: Colors.white))),
+        ]))));
+    }
+    return _playerArea();
+  }
+
   Widget _playerArea() {
     final v = vc!;
     final val = v.value;
@@ -758,30 +781,9 @@ class _WatchPageState extends State<WatchPage> {
   @override
   Widget build(BuildContext c) {
     final dark = const Color(0xFF121212);
-    if (loading && vc == null) {
-      return Scaffold(backgroundColor: dark, body: SafeArea(child: Column(children: [
-        Row(children: [
-          IconButton(icon: const Icon(Icons.arrow_back_rounded, color: Colors.white), onPressed: () => Navigator.of(c).pop()),
-          const Expanded(child: Text('Memuat...', style: TextStyle(color: Colors.white54))),
-        ]),
-        const Expanded(child: Center(child: CircularProgressIndicator())),
-      ])));
-    }
-    if (_err.isNotEmpty) {
-      return Scaffold(backgroundColor: dark, body: SafeArea(child: Column(children: [
-        Row(children: [
-          IconButton(icon: const Icon(Icons.arrow_back_rounded, color: Colors.white), onPressed: () => Navigator.of(c).pop()),
-          const Expanded(child: Text('Gagal', style: TextStyle(color: Colors.white54))),
-        ]),
-        Expanded(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.error_outline_rounded, color: Colors.white54), const SizedBox(height: 8),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 32), child: Text(_err, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54))),
-          TextButton(onPressed: _load, child: const Text('Coba lagi')),
-        ]))),
-      ])));
-    }
+    // Loading/gagal hanya di kotak player (Tugas 1); judul, episode & back tetap tampil.
     return Scaffold(backgroundColor: dark, body: SafeArea(child: RefreshIndicator(onRefresh: _load, child: ListView(children: [
-      _playerArea(),
+      _playerBox(),
       // judul + info episode
       Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${widget.anime['title'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),

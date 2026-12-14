@@ -4,11 +4,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'main.dart' show apiUrl, token, getJ, Glass, Backdrop;
+import 'main.dart' show apiUrl, token, getJ, Glass, Backdrop, myUid;
 import 'playlists.dart' show coverBox;
 import 'theme.dart';
 import 'socket.dart';
 import 'report_dialog.dart';
+import 'user_profile_page.dart';
 
 String _hm(dynamic v) {
   final t = DateTime.tryParse('$v')?.toLocal();
@@ -87,8 +88,10 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
       if (r.statusCode == 200) {
         ctrl.clear();
         final m = jsonDecode(r.body);
-        setState(() { items = [...items, m]; });
-        _toBottom();
+        if (!items.any((x) => '${x['id']}' == '${m['id']}')) {
+          setState(() { items = [...items, m]; });
+          _toBottom();
+        }
       } else {
         _snack(r.statusCode == 429 ? 'Terlalu cepat, pelan-pelan' : 'Gagal mengirim');
       }
@@ -110,8 +113,6 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
             const Text('Chat Global', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             Text(LiveSocket.I.connected ? 'Real-time' : 'Terhubung...', style: TextStyle(color: k.sub, fontSize: 11)),
           ])),
-          IconButton(icon: const Icon(Icons.flag_outlined), tooltip: 'Laporkan pengguna',
-            onPressed: () => _reportUser()),
           const SizedBox(width: 6),
         ]),
         Expanded(child: !loaded
@@ -154,24 +155,26 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
   }
 
   Widget _bubble(Map m, k) {
-    final mine = m['mine'] == true;
     final u = (m['user'] ?? {}) as Map;
+    // 'mine' ditentukan di klien dari auth uid, bukan flag server (echo realtime mine:false).
+    final mine = '${u['id']}' == myUid;
     final deleted = m['deleted'] == true;
     return Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(
       mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.end, children: [
       if (!mine) ...[
-        GestureDetector(onTap: () {}, child: coverBox(u['avatar_url'], 30, radius: 99)),
+        GestureDetector(onTap: () => _openProfile(u), child: coverBox(u['avatar_url'], 30, radius: 99)),
         const SizedBox(width: 8),
       ],
-      Flexible(child: GestureDetector(onLongPress: mine ? null : () => _reportMsg(m),
+      Flexible(child: GestureDetector(
         child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
           decoration: BoxDecoration(color: mine ? k.fg.withOpacity(0.22) : Colors.white.withOpacity(0.08),
             borderRadius: BorderRadius.circular(16), border: Border.all(color: k.fg.withOpacity(0.12))),
           child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-            if (!mine) Text('${u['display_name'] ?? u['username'] ?? '?'} • ${_hm(m['created_at'])}',
-              style: TextStyle(color: k.sub, fontSize: 11, fontWeight: FontWeight.w700)),
+            if (!mine) GestureDetector(onTap: () => _openProfile(u),
+              child: Text('${u['display_name'] ?? u['username'] ?? '?'} • ${_hm(m['created_at'])}',
+                style: TextStyle(color: k.sub, fontSize: 11, fontWeight: FontWeight.w700))),
             const SizedBox(height: 2),
             Text(deleted ? 'Pesan dihapus' : '${m['body'] ?? ''}',
               style: TextStyle(color: deleted ? k.sub : k.fg, fontSize: 14.5, height: 1.3,
@@ -181,19 +184,10 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
     ]));
   }
 
-  Future<void> _reportMsg(Map m) async {
-    final u = (m['user'] ?? {}) as Map;
-    await showReportDialog(context, auth: hdr,
-      title: '${u['display_name'] ?? u['username'] ?? '?'} — pesan ini',
-      userId: '${u['id']}', space: 'global', messageId: '${m['id']}', onDone: (m2) async => _snack(m2));
+  void _openProfile(Map u) {
+    if ('${u['id']}'.isEmpty) return;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => UserProfilePage(userId: '${u['id']}')));
   }
 
-  Future<void> _reportUser() async {
-    final lastOther = items.lastWhere((m) => m['mine'] != true, orElse: () => null);
-    if (lastOther == null) { _snack('Belum ada pesan pengguna lain'); return; }
-    final u = (lastOther['user'] ?? {}) as Map;
-    await showReportDialog(context, auth: hdr,
-      title: '${u['display_name'] ?? u['username'] ?? '?'}',
-      userId: '${u['id']}', space: 'global', onDone: (m2) async => _snack(m2));
-  }
 }
+

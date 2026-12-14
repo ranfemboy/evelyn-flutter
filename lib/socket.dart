@@ -4,6 +4,9 @@ import 'dart:async';
 import 'package:socket_io_client/socket_io_client.dart' as sio;
 import 'main.dart' show apiUrl, token;
 
+/// Akun bot laporan (harus sama dengan BOT_ID di backend global.js).
+const String botUserId = 'b251c0b5-1279-4777-a30b-f80bd9aeea06';
+
 class LiveSocket {
   LiveSocket._();
   static final LiveSocket I = LiveSocket._();

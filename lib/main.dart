@@ -583,6 +583,16 @@ class _GN extends State<GlassNav> {
   }
 }
 
+/// UID pengguna login (dari payload JWT) — sumber kebenaran 'mine' di chat.
+String get myUid {
+  try {
+    final p = token.split('.');
+    if (p.length < 2) return '';
+    final n = base64.normalize(p[1].replaceAll('-', '+').replaceAll('_', '/'));
+    return '${(jsonDecode(utf8.decode(base64.decode(n))) as Map)['uid'] ?? ''}';
+  } catch (_) { return ''; }
+}
+
 /// Label nav: pakai terjemahan kalau key-nya ada, kalau tidak tampilkan nama menu langsung.
 /// Ini akar perbaikan label 'nav_anime'/'nav_manga' yang muncul mentah.
 String _navLabel(BuildContext c, String label) {
