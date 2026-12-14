@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'main.dart' show apiUrl, token, hdr, getJ, openPage, playContext;
 import 'profile_style.dart';
+import 'owner_badge.dart' show ownerNameRow;
 import 'emoji.dart' show EmojiText;
 import 'chat_page.dart' show ChatPage;
 import 'report_dialog.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// Buka profil sebagai modal bottom sheet gaya Discord.
 Future<void> openProfileSheet(BuildContext c, String userId) {
@@ -90,7 +92,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
             : err
               ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.cloud_off_rounded, size: 40, color: Colors.white38),
+                  const Icon(PhosphorIconsRegular.cloudSlash, size: 40, color: Colors.white38),
                   const SizedBox(height: 10),
                   const Text('Gagal memuat profil', style: TextStyle(color: Colors.white70)),
                   TextButton(onPressed: _load, child: const Text('Coba lagi')),
@@ -157,7 +159,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
       decoration: BoxDecoration(color: Colors.black.withOpacity(0.54),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white.withOpacity(0.18), width: 1)),
-      child: Icon(reported ? Icons.flag_rounded : Icons.flag_outlined,
+      child: Icon(reported ? PhosphorIconsFill.flag : PhosphorIconsRegular.flag,
         size: 19, color: reported ? Colors.white38 : Colors.white)),
   );
 
@@ -185,15 +187,16 @@ class _UserProfilePageState extends State<UserProfilePage> {
   Widget get _identityBlock => Padding(
     padding: const EdgeInsets.fromLTRB(ProfileStyle.avatarLeft, 8, 16, 0),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('${u?['display_name'] ?? u?['username'] ?? ''}',
-        style: const TextStyle(color: Colors.white,
-          fontSize: ProfileStyle.nameSize, fontWeight: FontWeight.w800)),
+      ownerNameRow(u?['is_owner'] == true, '${u?['display_name'] ?? u?['username'] ?? ''}',
+        const TextStyle(color: Colors.white,
+          fontSize: ProfileStyle.nameSize, fontWeight: FontWeight.w800),
+        badgeSize: ProfileStyle.nameSize * 0.8),
       Text('@${u?['username'] ?? ''}',
         style: TextStyle(color: Colors.white.withOpacity(0.55), fontSize: ProfileStyle.usernameSize)),
       // "Playing music: ..." — tampil di semua tab
       if (u?['now'] != null)
         Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [
-          const Icon(Icons.graphic_eq, size: 14, color: Colors.white70),
+          const Icon(PhosphorIconsRegular.waveform, size: 14, color: Colors.white70),
           const SizedBox(width: 4),
           Expanded(child: Text(
             'Playing music: ${u?['now']['title'] ?? ''} - ${u?['now']['artist'] ?? ''}',
@@ -202,7 +205,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
         ])),
       const SizedBox(height: 12),
       SizedBox(width: double.infinity, height: ProfileStyle.actionH, child: _bigBtn(
-        u?['self'] == true ? Icons.edit_outlined : Icons.chat_bubble_outline_rounded,
+        u?['self'] == true ? PhosphorIconsRegular.pencil : PhosphorIconsRegular.chatCircle,
         u?['self'] == true ? 'Edit profil' : 'Pesan',
         u?['self'] == true ? null : _openChat)),
       const SizedBox(height: 4),
@@ -391,7 +394,7 @@ class _PlCardState extends State<_PlCard> {
     ]));
   Widget _placeholder() => Container(color: ProfileStyle.darkGray,
     alignment: Alignment.center,
-    child: const Icon(Icons.queue_music_rounded, color: Colors.white24, size: 40));
+    child: const Icon(PhosphorIconsRegular.queue, color: Colors.white24, size: 40));
 }
 
 // Detail playlist publik read-only (daftar lagu, putar, putar acak)
@@ -424,13 +427,13 @@ class _PublicPlaylistPageState extends State<_PublicPlaylistPage> {
               onPressed: songs.isEmpty ? null : () => playContext(songs.map((e) => Map<String, dynamic>.from(e)).toList()),
               style: ElevatedButton.styleFrom(backgroundColor: Colors.white,
                 foregroundColor: Colors.black),
-              icon: const Icon(Icons.play_arrow_rounded), label: const Text('Putar'))),
+              icon: const Icon(PhosphorIconsFill.play), label: const Text('Putar'))),
             const SizedBox(width: 10),
             Expanded(child: ElevatedButton.icon(
               onPressed: songs.isEmpty ? null : () { final l = songs.map((e) => Map<String, dynamic>.from(e)).toList()..shuffle(); playContext(l); },
               style: ElevatedButton.styleFrom(backgroundColor: Colors.white12,
                 foregroundColor: Colors.white),
-              icon: const Icon(Icons.shuffle_rounded), label: const Text('Acak'))),
+              icon: const Icon(PhosphorIconsRegular.shuffle), label: const Text('Acak'))),
           ]),
           const SizedBox(height: 10),
           for (var i = 0; i < songs.length; i++)
@@ -536,7 +539,7 @@ class _ActivityTabState extends State<_ActivityTab> {
                       style: const TextStyle(color: Colors.white38, fontSize: 12)),
                   ])),
                 ]),
-                trailing: const Icon(Icons.play_arrow_rounded, color: Colors.white38),
+                trailing: const Icon(PhosphorIconsFill.play, color: Colors.white38),
                 onTap: () => playContext([Map<String, dynamic>.from(items[i])]),
               ),
         ]);

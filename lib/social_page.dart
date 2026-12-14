@@ -8,12 +8,13 @@ import 'playlists.dart';
 import 'theme.dart';
 import 'chat_page.dart';
 import 'report_dialog.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 Widget avatarBox(dynamic url, double r) {
   final u = url?.toString() ?? '';
   return CircleAvatar(radius: r, backgroundColor: Colors.white12,
     backgroundImage: u.isNotEmpty ? NetworkImage(u) : null,
-    child: u.isEmpty ? Icon(Icons.person_rounded, size: r) : null);
+    child: u.isEmpty ? Icon(PhosphorIconsRegular.user, size: r) : null);
 }
 
 Widget followBtn(bool on, VoidCallback onTap) => on
@@ -74,11 +75,11 @@ class _SocialPageState extends State<SocialPage> {
       Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: Align(alignment: Alignment.centerLeft,
         child: TextButton.icon(
           onPressed: () => openPage(c, 'Pesan', const ChatListPage()),
-          icon: const Icon(Icons.chat_bubble_outline_rounded), label: const Text('Pesan')))),
+          icon: const Icon(PhosphorIconsRegular.chatCircle), label: const Text('Pesan')))),
       Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: TextField(
         controller: _q, onChanged: _onChange, textInputAction: TextInputAction.search,
         decoration: InputDecoration(hintText: 'Cari pengguna',
-          prefixIcon: const Icon(Icons.search_rounded), filled: true, fillColor: k.glassA,
+          prefixIcon: const Icon(PhosphorIconsRegular.magnifyingGlass), filled: true, fillColor: k.glassA,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(24),
             borderSide: BorderSide.none)))),
       if (_busy) const LinearProgressIndicator(minHeight: 2),
@@ -211,7 +212,7 @@ class _UserPageState extends State<UserPage> {
             Text('${nowM['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(color: k.sub)),
           ])),
-          if (nowM['id'] != null) IconButton(icon: const Icon(Icons.play_arrow_rounded),
+          if (nowM['id'] != null) IconButton(icon: const Icon(PhosphorIconsFill.play),
             onPressed: () => playContext([Map.from(nowM)])),
         ])),
       ],
@@ -221,7 +222,7 @@ class _UserPageState extends State<UserPage> {
         child: FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: k.fg, foregroundColor: k.bg, shape: const StadiumBorder()),
           onPressed: () => _msg(c),
-          icon: const Icon(Icons.chat_bubble_rounded), label: const Text('Kirim pesan'))),
+          icon: const Icon(PhosphorIconsRegular.chatCircle), label: const Text('Kirim pesan'))),
       if (d['self'] != true) Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: TextButton.icon(
@@ -229,7 +230,7 @@ class _UserPageState extends State<UserPage> {
             auth: hdr, title: '${d['display_name'] ?? d['username'] ?? ''}',
             userId: '${widget.id}', space: 'profile',
             onDone: (m) async => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)))),
-          icon: Icon(Icons.flag_outlined, size: 18, color: k.sub),
+          icon: Icon(PhosphorIconsRegular.flag, size: 18, color: k.sub),
           label: Text('Laporkan pengguna', style: TextStyle(color: k.sub, fontSize: 13)))),
       const Text('Playlist', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
       if (pls.isEmpty) Padding(padding: const EdgeInsets.only(top: 12),
@@ -289,7 +290,7 @@ class _PubPlaylistState extends State<PubPlaylist> {
               style: FilledButton.styleFrom(backgroundColor: k.fg,
                 foregroundColor: k.bg, shape: const StadiumBorder()),
               onPressed: songs.isEmpty ? null : () => playContext(songs),
-              icon: const Icon(Icons.play_arrow_rounded), label: const Text('Putar')),
+              icon: const Icon(PhosphorIconsFill.play), label: const Text('Putar')),
             const SizedBox(width: 12),
             Text('${songs.length} lagu', style: TextStyle(color: k.sub)),
           ]));

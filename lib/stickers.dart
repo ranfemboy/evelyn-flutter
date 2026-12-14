@@ -1,11 +1,16 @@
 import 'dart:io';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'crop_page.dart';
 import 'package:lottie/lottie.dart';
 import 'emoji.dart' show recentStickers, clearStickerHistory, rememberSticker;
-import 'main.dart' show apiUrl, token, getJ;
+import 'main.dart' show apiUrl, token, getJ, store;
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 const kStickerCats = <String, List<String>>{
   'Musik': ['headphone', 'vinyl', 'note', 'eq', 'mic'],
@@ -20,6 +25,8 @@ class StickerView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // stiker bawaan pack Telegram: id berupa URL file (webp/tgs)
+    if (id.startsWith('file:')) return Image.file(File(id.substring(5)),
+        width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
     if (id.startsWith('http')) return _NetworkSticker(id, size);
     return SizedBox(
       width: size,
@@ -65,7 +72,8 @@ class _NetworkStickerState extends State<_NetworkSticker> {
 }
 
 Future<String?> pickSticker(BuildContext c) {
-  return showModalBottomSheet<String>(context: c, builder: (_) => const _StickerSheet());
+  return showModalBottomSheet<String>(context: c, isScrollControlled: true,
+    backgroundColor: Colors.transparent, builder: (_) => const _StickerSheet());
 }
 
 class _StickerSheet extends StatefulWidget {
@@ -77,6 +85,34 @@ class _StickerSheet extends StatefulWidget {
 class _StickerSheetState extends State<_StickerSheet> {
   String cat = 'Terbaru';
   List<String> recent = [];
+  bool _exp = false; // panel diperbesar (swipe atas) / normal (swipe bawah)
+  List<String> mine = []; // stiker pribadi (path file lokal)
+
+  Future<void> loadMine() async {
+    try {
+      final s0 = await store.read(key: 'user_stickers');
+      if (mounted) setState(() => mine = (s0 == null || s0.isEmpty) ? [] : List<String>.from(jsonDecode(s0)));
+    } catch (_) {}
+  }
+
+  /// Pilih gambar dari galeri -> crop 1:1 -> simpan sebagai stiker pribadi
+  /// (disimpan lokal di perangkat; tidak ada API penyimpanan stiker server).
+  Future<void> createFromGallery() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (x == null || !mounted) return;
+    final raw = await x.readAsBytes();
+    if (!mounted) return;
+    final b = await cropImage(context, raw, ratio: 1, outWidth: 512);
+    if (b == null || !mounted) return;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final f = File('${dir.path}/user_sticker_${DateTime.now().millisecondsSinceEpoch}.png');
+      await f.writeAsBytes(b);
+      final l = [...mine, 'file:${f.path}'];
+      await store.write(key: 'user_stickers', value: jsonEncode(l));
+      if (mounted) setState(() { mine = l; cat = 'Buatanku'; packSel = null; });
+    } catch (_) {}
+  }
   List packs = [];          // pack bawaan dari backend (dicache selama sesi)
   String? packSel;          // id pack aktif (null = tab biasa)
   final Map<String, Future<List>> packItemFutures = {}; // cache future per pack
@@ -92,7 +128,7 @@ class _StickerSheetState extends State<_StickerSheet> {
   void initState() {
     super.initState();
     recentStickers().then((v) { if (mounted) setState(() => recent = v); });
-    loadPacks();
+    loadPacks(); loadMine();
   }
 
   Future<List> _loadItems(String packId) async {
@@ -102,14 +138,39 @@ class _StickerSheetState extends State<_StickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final ids = cat == 'Terbaru' ? recent : (kStickerCats[cat] ?? const <String>[]);
+    final ids = cat == 'Terbaru' ? recent
+        : cat == 'Buatanku' ? mine : (kStickerCats[cat] ?? const <String>[]);
+    final mqH = MediaQuery.of(context).size.height;
     return SafeArea(
-      child: SizedBox(
-        height: 340,
-        child: Column(children: [
+      child: GestureDetector(
+        // Swipe atas = panel melebar smooth ke ~85% layar; swipe bawah = kembali 340dp
+        onVerticalDragEnd: (d) {
+          final v = d.velocity.pixelsPerSecond.dy;
+          if (v < -300 && !_exp) setState(() => _exp = true);
+          else if (v > 300 && _exp) setState(() => _exp = false);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          height: _exp ? mqH * 0.85 : 340,
+          decoration: const BoxDecoration(
+            color: Colors.black,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+          child: Column(children: [
+            // Handle geser 36x4dp — juga ketuk untuk expand/collapse
+            GestureDetector(onTap: () => setState(() => _exp = !_exp),
+              behavior: HitTestBehavior.opaque,
+              child: Container(width: double.infinity, color: Colors.transparent,
+                padding: const EdgeInsets.only(top: 10, bottom: 4),
+                child: Center(child: Container(width: 36, height: 4,
+                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.4),
+                    borderRadius: BorderRadius.circular(2)))))),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
             child: Row(children: [
+              // Tombol buat stiker dari galeri (pojok kiri atas)
+              IconButton(tooltip: 'Buat stiker', onPressed: createFromGallery,
+                icon: const Icon(PhosphorIconsRegular.images, size: 20, color: Colors.white)),
               ChoiceChip(
                 label: const Text('Terbaru'),
                 selected: cat == 'Terbaru',
@@ -118,6 +179,8 @@ class _StickerSheetState extends State<_StickerSheet> {
                   if (mounted) setState(() { cat = 'Terbaru'; recent = v; });
                 },
               ),
+              ChoiceChip(label: const Text('Buatanku'), selected: cat == 'Buatanku',
+                onSelected: (_) => setState(() { cat = 'Buatanku'; packSel = null; })),
               for (final k in kStickerCats.keys)
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
@@ -129,7 +192,7 @@ class _StickerSheetState extends State<_StickerSheet> {
                 ),
               const Spacer(),
               if (cat == 'Terbaru')
-                IconButton(icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                IconButton(icon: const Icon(PhosphorIconsRegular.trash, size: 18),
                   tooltip: 'Hapus riwayat',
                   onPressed: () async {
                     final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
@@ -156,7 +219,7 @@ class _StickerSheetState extends State<_StickerSheet> {
                       padding: const EdgeInsets.all(3),
                       child: '${p['thumb'] ?? ''}'.isNotEmpty
                         ? Image.network('${p['thumb']}', width: 28, height: 28, fit: BoxFit.contain)
-                        : const Icon(Icons.extension_rounded, size: 28, color: Colors.white38))),
+                        : const Icon(PhosphorIconsRegular.puzzlePiece, size: 28, color: Colors.white38))),
               ])),
           Expanded(
             child: packSel != null
@@ -194,7 +257,9 @@ class _StickerSheetState extends State<_StickerSheet> {
               ],
             ),
           ),
-        ]),
+        ],
+        ),
+        ),
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:palette_generator/palette_generator.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class PlaylistPosterPage extends StatefulWidget {
   final String name;
@@ -134,7 +135,7 @@ class _PlaylistPosterPageState extends State<PlaylistPosterPage> {
 
   Widget _ph() => Container(
       color: accent,
-      child: const Icon(Icons.music_note_rounded, color: Colors.white54, size: 32));
+      child: const Icon(PhosphorIconsRegular.musicNotes, color: Colors.white54, size: 32));
 
   @override
   Widget build(BuildContext context) {
@@ -165,12 +166,12 @@ class _PlaylistPosterPageState extends State<PlaylistPosterPage> {
             child: Wrap(spacing: 8, runSpacing: 4, children: [
               OutlinedButton.icon(
                 onPressed: _pickSongs,
-                icon: const Icon(Icons.queue_music_rounded),
+                icon: const Icon(PhosphorIconsRegular.queue),
                 label: Text('Lagu (${sel.length}/4)'),
               ),
               OutlinedButton.icon(
                 onPressed: _pickPhoto,
-                icon: const Icon(Icons.image_rounded),
+                icon: const Icon(PhosphorIconsRegular.image),
                 label: const Text('Foto'),
               ),
               if (photo != null)
@@ -187,7 +188,7 @@ class _PlaylistPosterPageState extends State<PlaylistPosterPage> {
               height: 48,
               child: FilledButton.icon(
                 onPressed: (busy || sel.isEmpty) ? null : _share,
-                icon: const Icon(Icons.ios_share_rounded),
+                icon: const Icon(PhosphorIconsRegular.share),
                 label: Text(busy ? 'Memproses...' : 'Bagikan poster'),
               ),
             ),

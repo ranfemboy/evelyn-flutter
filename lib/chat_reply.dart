@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'emoji.dart' show EmojiParser, EmojiText;
 import 'profile_style.dart' show ProfileStyle;
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 // ==================== DETEKSI EMOJI-SAJO ====================
 /// null = bukan emoji-saja; else jumlah emoji (1-3).
@@ -13,13 +14,30 @@ int? emojiOnlyCount(String body) {
   if (t.isEmpty) return null;
   final parts = EmojiParser.parse(t);
   var n = 0;
+  var plain = false;
   for (final p in parts) {
     if (p.$1 == 'e') {
       n++;
     } else if (p.$2.trim().isNotEmpty) {
-      return null; // ada teks biasa
+      plain = true;
     }
   }
+  if (n >= 1 && n <= 3 && !plain) return n;
+  // Fallback: emoji Unicode yang tidak ada di dataset (regional indicator,
+  // simbol, dsb.) — hitung lewat rentang kode, bukan dataset.
+  return _unicodeEmojiCount(t);
+}
+
+final RegExp _emojiSeqRe = RegExp(
+    r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{20E3}\u{1F1E6}-\u{1F1FF}\u{2049}\u{203C}\u{2122}\u{2139}]',
+    unicode: true);
+
+int? _unicodeEmojiCount(String t) {
+  final seqs = _emojiSeqRe.allMatches(t);
+  if (seqs.isEmpty) return null;
+  final rest = t.replaceAll(_emojiSeqRe, '').trim();
+  if (rest.isNotEmpty) return null; // masih ada karakter lain
+  final n = seqs.where((m) => m[0] != '\u{FE0F}' && m[0] != '\u{200D}' && m[0] != '\u{20E3}').length;
   return (n >= 1 && n <= 3) ? n : null;
 }
 
@@ -52,26 +70,31 @@ class _SwipeReplyState extends State<SwipeReply> {
 
   @override
   Widget build(BuildContext c) {
-    final p = (-_dx / _max).clamp(0.0, 1.0);
+    // Simetris: bubble sendiri (kanan) digeser ke kiri, bubble orang lain
+    // (kiri) digeser ke kanan — dua-duanya memicu mode reply.
+    final mag = _dx.abs();
+    final p = (mag / _max).clamp(0.0, 1.0);
+    final toLeft = _dx < 0;
     return Stack(children: [
-      // Lingkaran ikon reply di sisi kanan, membesar & jelas seiring geser
-      Positioned(right: 12, top: 0, bottom: 0, child: Center(
+      // Lingkaran ikon reply di sisi arah geser, membesar & jelas seiring geser
+      Positioned(right: toLeft ? 12 : null, left: toLeft ? null : 12,
+        top: 0, bottom: 0, child: Center(
         child: Opacity(opacity: 0.15 + 0.85 * p, child: Transform.scale(
           scale: 0.6 + 0.4 * p,
           child: Container(width: 32, height: 32,
             decoration: BoxDecoration(color: Colors.white.withOpacity(0.10), shape: BoxShape.circle),
-            child: const Icon(Icons.reply, size: 18, color: Colors.white)))))),
+            child: const Icon(PhosphorIconsRegular.arrowUUpLeft, size: 18, color: Colors.white)))))),
       GestureDetector(
         onHorizontalDragUpdate: widget.enabled ? (d) {
           setState(() {
-            _dx = (_dx + d.delta.dx).clamp(-_max, 0.0);
+            _dx = (_dx + d.delta.dx).clamp(-_max, _max);
             // makin berat di ujung
-            if (_dx < -_thr && !_buzzed) { _buzzed = true; HapticFeedback.lightImpact(); }
-            if (_dx > -_thr) _buzzed = false;
+            if (mag > _thr && !_buzzed) { _buzzed = true; HapticFeedback.lightImpact(); }
+            if (mag <= _thr) _buzzed = false;
           });
         } : null,
         onHorizontalDragEnd: widget.enabled ? (_) {
-          final ok = _dx <= -_thr;
+          final ok = _dx.abs() >= _thr;
           setState(() => _dx = 0);
           _buzzed = false;
           if (ok) widget.onReply();
@@ -108,7 +131,7 @@ class ReplyBar extends StatelessWidget {
           color: Colors.white.withOpacity(0.5), fontSize: 12),
           emojiSize: 13),
       ])),
-      IconButton(icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white54),
+      IconButton(icon: const Icon(PhosphorIconsRegular.x, size: 20, color: Colors.white54),
         onPressed: onClose),
     ]));
 }

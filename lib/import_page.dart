@@ -6,6 +6,7 @@ import 'main.dart';
 import 'playlists.dart';
 import 'theme.dart';
 import 'l10n.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class ImportPage extends StatefulWidget {
   const ImportPage({super.key});
@@ -124,10 +125,10 @@ class _IP extends State<ImportPage> {
 
   Widget statusIcon(EvelynColors k) {
     if (state == 'done') {
-      return Icon(Icons.check_circle_rounded, key: const ValueKey('ok'), color: k.fg, size: 22);
+      return Icon(PhosphorIconsRegular.checkCircle, key: const ValueKey('ok'), color: k.fg, size: 22);
     }
     if (state == 'interrupted') {
-      return Icon(Icons.info_outline_rounded, key: const ValueKey('int'), color: k.sub, size: 22);
+      return Icon(PhosphorIconsRegular.info, key: const ValueKey('int'), color: k.sub, size: 22);
     }
     return SizedBox(key: const ValueKey('run'), width: 20, height: 20,
       child: CircularProgressIndicator(strokeWidth: 2.2, color: k.fg));
@@ -142,7 +143,7 @@ class _IP extends State<ImportPage> {
       SafeArea(child: Column(children: [
         Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), children: [
           Row(children: [
-            IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.pop(c)),
+            IconButton(icon: const Icon(PhosphorIconsRegular.arrowLeft), onPressed: () => Navigator.pop(c)),
           ]),
           Text(c.t('imp_title'), style: serif(34, w: FontWeight.w800)),
           const SizedBox(height: 8),
@@ -191,7 +192,7 @@ class _IP extends State<ImportPage> {
             radius: EvelynTheme.rCard, pad: const EdgeInsets.all(16), child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Icon(Icons.search_off_rounded, color: k.sub), const SizedBox(width: 12),
+                  Icon(PhosphorIconsRegular.magnifyingGlass, color: k.sub), const SizedBox(width: 12),
                   Expanded(child: Text(c.t('imp_missing').replaceAll('{n}', '$missing'),
                     style: const TextStyle(fontWeight: FontWeight.w700))),
                   TextButton(onPressed: toggleMiss, child: Text(c.t(showMiss ? 'imp_hide' : 'imp_show'))),

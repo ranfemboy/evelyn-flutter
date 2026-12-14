@@ -5,6 +5,7 @@ import 'main.dart';
 import 'playlists.dart';
 import 'lyrics_sync.dart';
 import 'player_styles.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class EqLayout extends StatefulWidget {
   final Map s;
@@ -96,21 +97,21 @@ class _EqL extends State<EqLayout> with SingleTickerProviderStateMixin {
             ValueListenableBuilder<Set<String>>(
               valueListenable: likedIds,
               builder: (_, ids, __) => _btn(
-                ids.contains(id) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                ids.contains(id) ? PhosphorIconsFill.heart : PhosphorIconsRegular.heart,
                 () => toggleLike(Map.from(s)))),
             const SizedBox(height: 12),
-            _btn(Icons.fast_rewind_rounded, () => prevSong()),
+            _btn(PhosphorIconsRegular.rewind, () => prevSong()),
             const SizedBox(height: 12),
             StreamBuilder<bool>(
               stream: player.playingStream,
               initialData: player.playing,
               builder: (_, sn) {
                 final on = sn.data ?? false;
-                return _btn(on ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                return _btn(on ? PhosphorIconsFill.pause : PhosphorIconsFill.play,
                   () => on ? player.pause() : player.play());
               }),
             const SizedBox(height: 12),
-            _btn(Icons.fast_forward_rounded, () => nextSong()),
+            _btn(PhosphorIconsRegular.fastForward, () => nextSong()),
           ])),
         const Positioned(left: 20, right: 20, bottom: 0, child: StylePill()),
       ]));

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'main.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 const kStyleNames = ['Klasik', 'Piringan', 'Equalizer'];
 const _kStyleIcons = [
-  Icons.view_agenda_rounded, Icons.album_rounded,
-  Icons.equalizer_rounded,
+  PhosphorIconsRegular.rows, PhosphorIconsRegular.vinylRecord,
+  PhosphorIconsRegular.equalizer,
 ];
 
 final playerStyle = ValueNotifier<int>(0);

@@ -23,11 +23,14 @@ dependencies:
   gal: ^2.3.0
   video_player: ^2.9.2
   lottie: ^3.1.0
+  phosphor_flutter: ^2.1.0
   socket_io_client: ^3.1.6
 flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/google_g.png
+    - assets/github_mark.png
     - assets/evelyn_card_base.png
     - assets/emoji/
 

@@ -6,6 +6,7 @@ import 'main.dart';
 import 'l10n.dart';
 import 'playlists.dart';
 import 'lyric_card.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class _L {
   final Duration t;
@@ -218,13 +219,13 @@ class _LP extends State<LyricsPage> {
         ValueListenableBuilder<Set<String>>(
           valueListenable: likedIds,
           builder: (_, ids, __) => _circle(
-            ids.contains(id) ? Icons.star_rounded : Icons.star_border_rounded,
+            ids.contains(id) ? PhosphorIconsFill.star : PhosphorIconsRegular.star,
             () { if (s != null) toggleLike(Map.from(s as Map)); })),
         const SizedBox(width: 8),
-        _circle(Icons.format_quote_rounded,
+        _circle(PhosphorIconsRegular.quotes,
           () { if (s != null) Navigator.push(c, MaterialPageRoute(builder: (_) => LyricCardPage(s: Map.from(s as Map)))); }),
         const SizedBox(width: 8),
-        _circle(Icons.more_horiz_rounded,
+        _circle(PhosphorIconsRegular.dotsThree,
           () { if (s != null) songSheet(c, Map.from(s as Map)); }),
       ]));
   }
@@ -232,7 +233,7 @@ class _LP extends State<LyricsPage> {
   Widget _bar(BuildContext c) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
     child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-      _circle(Icons.close_rounded, () => Navigator.pop(c)),
+      _circle(PhosphorIconsRegular.x, () => Navigator.pop(c)),
       StreamBuilder<bool>(
         stream: player.playingStream,
         initialData: player.playing,
@@ -244,7 +245,7 @@ class _LP extends State<LyricsPage> {
               padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
               decoration: BoxDecoration(color: Colors.white.withOpacity(0.14),
                 borderRadius: BorderRadius.circular(24)),
-              child: Icon(on ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              child: Icon(on ? PhosphorIconsFill.pause : PhosphorIconsFill.play,
                 size: 28, color: Colors.white)));
         }),
     ]));

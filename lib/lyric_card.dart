@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'main.dart';
 import 'playlists.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class LyricCardPage extends StatefulWidget {
   final Map s;
@@ -131,7 +132,7 @@ class _LCS extends State<LyricCardPage> {
         color: dark ? Colors.black : null),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: const [
-          Icon(Icons.graphic_eq_rounded, size: 18, color: Colors.white70),
+          Icon(PhosphorIconsRegular.waveform, size: 18, color: Colors.white70),
           SizedBox(width: 6),
           Text('EVELYN', style: TextStyle(fontSize: 12, letterSpacing: 2,
             fontWeight: FontWeight.w800, color: Colors.white70)),
@@ -189,7 +190,7 @@ class _LCS extends State<LyricCardPage> {
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
         child: Row(children: [
-          IconButton(icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32, color: Colors.white),
+          IconButton(icon: const Icon(PhosphorIconsRegular.caretDown, size: 32, color: Colors.white),
             onPressed: () => Navigator.pop(c)),
           const Expanded(child: Text('Kartu lirik', style: TextStyle(fontSize: 18,
             fontWeight: FontWeight.w800, color: Colors.white))),

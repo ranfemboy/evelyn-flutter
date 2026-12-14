@@ -9,6 +9,7 @@ import 'import_page.dart';
 import 'theme.dart';
 import 'l10n.dart';
 import 'playlist_poster.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 void snack(BuildContext c, String t) => ScaffoldMessenger.of(c)
     .showSnackBar(SnackBar(content: Text(t), duration: const Duration(seconds: 1)));
@@ -29,7 +30,7 @@ Future<String?> askName(BuildContext c, String title, [String init = '']) {
 }
 
 Widget _phBox(double size) => Container(width: size, height: size, color: const Color(0x26808080),
-  child: Icon(Icons.library_music_rounded, color: sub, size: size > 60 ? 28 : 20));
+  child: Icon(PhosphorIconsRegular.musicNotes, color: sub, size: size > 60 ? 28 : 20));
 
 Widget coverBox(String? url, double size, {double radius = 10}) => ClipRRect(
   borderRadius: BorderRadius.circular(radius),
@@ -90,10 +91,10 @@ Future<void> songSheet(BuildContext c, Map s) async {
   showModalBottomSheet(context: c, backgroundColor: k.bg.withOpacity((0.6 + 0.36 * (1 - ThemePrefs.glassClear.value)).clamp(0.0, 1.0).toDouble()),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (d) => SafeArea(child: ListView(shrinkWrap: true, children: [
-      ListTile(leading: Icon(Icons.queue_music, color: k.fg),
+      ListTile(leading: Icon(PhosphorIconsRegular.queue, color: k.fg),
         title: Text(c.t('play_next')),
         onTap: () { addNext(s); Navigator.pop(d); snack(c, c.t('queued')); }),
-      ListTile(leading: Icon(Icons.add, color: k.fg),
+      ListTile(leading: Icon(PhosphorIconsRegular.plus, color: k.fg),
         title: Text(c.t('new_playlist')),
         onTap: () async {
           Navigator.pop(d);
@@ -141,12 +142,12 @@ class SongTile extends StatelessWidget {
             final on = ids.contains('${s['id']}');
             return IconButton(
               visualDensity: VisualDensity.compact,
-              icon: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              icon: Icon(on ? PhosphorIconsFill.heart : PhosphorIconsRegular.heart,
                 size: 22, color: on ? k.fg : k.sub),
               onPressed: () => toggleLike(s));
           }),
         IconButton(
-          icon: Icon(onRemove != null ? Icons.close : Icons.more_vert, color: k.fg),
+          icon: Icon(onRemove != null ? PhosphorIconsRegular.x : PhosphorIconsRegular.dotsThreeVertical, color: k.fg),
           onPressed: onRemove ?? () => songSheet(c, s)),
       ]));
     final tile = Padding(padding: const EdgeInsets.only(bottom: 8), child: Glass(radius: 16, blur: 14, pad: const EdgeInsets.symmetric(horizontal: 10), child: tile0));
@@ -156,7 +157,7 @@ class SongTile extends StatelessWidget {
       direction: DismissDirection.startToEnd,
       background: Container(color: k.fg.withOpacity(0.2),
         alignment: Alignment.centerLeft, padding: const EdgeInsets.only(left: 20),
-        child: Icon(Icons.queue_music, color: k.fg)),
+        child: Icon(PhosphorIconsRegular.queue, color: k.fg)),
       confirmDismiss: (_) async { addNext(s); snack(c, c.t('queued')); return false; },
       child: tile);
   }
@@ -218,11 +219,11 @@ class _PP extends State<PlaylistsPage> {
             Text(c.t('pl_count').replaceAll('{n}', '${items.length}'),
               style: TextStyle(color: k.sub, fontSize: 13)),
           ])),
-          circleBtn(Icons.link_rounded, () async {
+          circleBtn(PhosphorIconsRegular.link, () async {
             await Navigator.push(c, MaterialPageRoute(builder: (_) => const ImportPage()));
             load();
           }),
-          circleBtn(Icons.add_rounded, create),
+          circleBtn(PhosphorIconsRegular.plus, create),
         ])),
       Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [
         chip(c, c.t('playlists'), !showLiked, () => setState(() => showLiked = false)),
@@ -322,14 +323,14 @@ class _PD extends State<PlaylistDetail> {
       SafeArea(child: Column(children: [
         Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
           Row(children: [
-            IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.pop(c)),
+            IconButton(icon: const Icon(PhosphorIconsRegular.arrowLeft), onPressed: () => Navigator.pop(c)),
             const Spacer(),
-            IconButton(icon: const Icon(Icons.photo_size_select_actual_rounded), onPressed: songs.isEmpty ? null : () async {
+            IconButton(icon: const Icon(PhosphorIconsRegular.imageSquare), onPressed: songs.isEmpty ? null : () async {
               final ch = await pickPosterSongs(c, songs);
               if (ch == null || ch.isEmpty || !c.mounted) return;
               Navigator.push(c, MaterialPageRoute(builder: (_) => PosterPage(s: ch.first, songs: ch)));
             }),
-            IconButton(icon: const Icon(Icons.ios_share_rounded), onPressed: shareIt),
+            IconButton(icon: const Icon(PhosphorIconsRegular.share), onPressed: shareIt),
             PopupMenuButton<String>(
               onSelected: (v) {
                 if (v == 'rename') rename();
@@ -339,7 +340,7 @@ class _PD extends State<PlaylistDetail> {
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'rename', child: Text(c.t('rename'))),
                 PopupMenuItem(value: 'pub', child: Row(children: [
-                  Icon(pub ? Icons.visibility : Icons.visibility_off, size: 18,
+                  Icon(pub ? PhosphorIconsRegular.eye : PhosphorIconsRegular.eyeSlash, size: 18,
                     color: Colors.white.withOpacity(0.8)),
                   const SizedBox(width: 10),
                   Text(pub ? 'Sembunyikan dari profil' : 'Tampilkan di profil'),
@@ -355,7 +356,7 @@ class _PD extends State<PlaylistDetail> {
               child: cover == null ? mosaic(thumbs, side, radius: 18) : coverBox(cover, side, radius: 18)),
             Container(margin: const EdgeInsets.all(8), padding: const EdgeInsets.all(6),
               decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-              child: const Icon(Icons.photo_camera_rounded, size: 18, color: Colors.white)),
+              child: const Icon(PhosphorIconsRegular.camera, size: 18, color: Colors.white)),
           ]))),
           const SizedBox(height: 24),
           Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: serif(32, w: FontWeight.w800)),
@@ -364,14 +365,14 @@ class _PD extends State<PlaylistDetail> {
           const SizedBox(height: 16),
           Row(children: [
             ValueListenableBuilder<bool>(valueListenable: shuffleOn, builder: (_, on, __) => IconButton(
-              iconSize: 28, icon: Icon(Icons.shuffle_rounded, color: on ? k.fg : k.sub),
+              iconSize: 28, icon: Icon(PhosphorIconsRegular.shuffle, color: on ? k.fg : k.sub),
               onPressed: () => setShuffle(!on))),
             const Spacer(),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: k.fg, foregroundColor: k.bg,
                 padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14), shape: const StadiumBorder()),
               onPressed: songs.isEmpty ? null : () => playContext(songs.map((e) => Map.from(e)).toList()),
-              icon: const Icon(Icons.play_arrow_rounded), label: Text(c.t('play_all'))),
+              icon: const Icon(PhosphorIconsFill.play), label: Text(c.t('play_all'))),
           ]),
           const SizedBox(height: 10),
           if (songs.isEmpty) Padding(padding: const EdgeInsets.all(16),

@@ -22,6 +22,7 @@ import 'deeplink.dart';
 import 'social_page.dart';
 import 'streak.dart';
 import 'anime_pages.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 const apiUrl = 'https://api.evelynn.biz.id';
 const webClientId = '566999742869-ua2ik829kklo293mfvu123t8h4j7kliv.apps.googleusercontent.com';
@@ -369,7 +370,8 @@ class _G extends State<Gate> {
       const Positioned.fill(child: Backdrop()),
       SafeArea(child: Padding(padding: const EdgeInsets.all(24), child: Column(children: [
         const Spacer(flex: 3),
-        const Glass(radius: 32, pad: EdgeInsets.all(24), child: Icon(Icons.graphic_eq_rounded, size: 46)),
+        Glass(radius: 32, pad: const EdgeInsets.all(14),
+          child: Image.asset('assets/logo.png', width: 92, height: 92, fit: BoxFit.contain)),
         const SizedBox(height: 24),
         Text('EVELYN', style: serif(40, w: FontWeight.w800, ls: 6)),
         const SizedBox(height: 10),
@@ -440,16 +442,16 @@ class GlassNav extends StatefulWidget {
   final int index; final ValueChanged<int> onChange; final bool compact;
   const GlassNav({super.key, required this.index, required this.onChange, this.compact = false});
   static const musicItems = [
-    (Icons.home_outlined, Icons.home_rounded, 'Home'),
-    (Icons.library_music_outlined, Icons.library_music_rounded, 'Playlist'),
-    (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chat'),
-    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
+    (PhosphorIconsRegular.house, PhosphorIconsRegular.house, 'Home'),
+    (PhosphorIconsRegular.musicNotes, PhosphorIconsRegular.musicNotes, 'Playlist'),
+    (PhosphorIconsRegular.chatCircle, PhosphorIconsRegular.chatCircle, 'Chat'),
+    (PhosphorIconsRegular.gear, PhosphorIconsRegular.gear, 'Settings'),
   ];
   static const animeItems = [
-    (Icons.play_circle_outline_rounded, Icons.play_circle_rounded, 'Anime'),
-    (Icons.menu_book_outlined, Icons.menu_book_rounded, 'Manga'),
-    (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chat'),
-    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
+    (PhosphorIconsRegular.playCircle, PhosphorIconsRegular.playCircle, 'Anime'),
+    (PhosphorIconsRegular.bookOpen, PhosphorIconsRegular.bookOpen, 'Manga'),
+    (PhosphorIconsRegular.chatCircle, PhosphorIconsRegular.chatCircle, 'Chat'),
+    (PhosphorIconsRegular.gear, PhosphorIconsRegular.gear, 'Settings'),
   ];
   List get items => appMode.value == 'anime' ? animeItems : musicItems;
   @override State<GlassNav> createState() => _GN();
@@ -624,7 +626,7 @@ void openPage(BuildContext c, String title, Widget page) {
     const Positioned.fill(child: Backdrop()),
     SafeArea(child: Column(children: [
       Row(children: [
-        IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(x).pop()),
+        IconButton(icon: const Icon(PhosphorIconsRegular.arrowLeft), onPressed: () => Navigator.of(x).pop()),
         Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       ]),
       Expanded(child: page),
@@ -704,14 +706,14 @@ class _H extends State<HomePage> {
         child: ValueListenableBuilder<int>(
           valueListenable: StreakTracker.i.todaySeconds,
           builder: (_, s, __) => Row(children: [
-            const Icon(Icons.local_fire_department_rounded, color: Color(0xFFFF7A1A), size: 32),
+            const Icon(PhosphorIconsRegular.fire, color: Color(0xFFFF7A1A), size: 32),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Streak', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               const SizedBox(height: 2),
               Text('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')} / 10:00 hari ini', style: TextStyle(color: col.sub, fontSize: 12)),
             ])),
-            Icon(Icons.chevron_right_rounded, color: col.sub),
+            Icon(PhosphorIconsRegular.caretRight, color: col.sub),
           ])),
       ));
   }
@@ -738,9 +740,9 @@ class _H extends State<HomePage> {
         Text(greet(c), style: TextStyle(fontSize: 13, color: EvelynColors.of(c).sub)),
         const Text('EVELYN', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 1)),
       ])),
-      IconButton(icon: const Icon(Icons.search_rounded), onPressed: () => openPage(c, c.t('search'), const SearchPage())),
-      IconButton(icon: const Icon(Icons.people_alt_rounded), onPressed: () => openPage(c, 'Teman', const SocialPage())),
-      IconButton(icon: const Icon(Icons.queue_music_rounded), onPressed: () => openPage(c, c.t('queue'), const QueuePage())),
+      IconButton(icon: const Icon(PhosphorIconsRegular.magnifyingGlass), onPressed: () => openPage(c, c.t('search'), const SearchPage())),
+      IconButton(icon: const Icon(PhosphorIconsRegular.users), onPressed: () => openPage(c, 'Teman', const SocialPage())),
+      IconButton(icon: const Icon(PhosphorIconsRegular.queue), onPressed: () => openPage(c, c.t('queue'), const QueuePage())),
     ])),
     chips(c),
     streakCard(c),
@@ -796,7 +798,7 @@ class _SP extends State<SearchPage> {
   Widget build(BuildContext c) => ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
     h1(c.t('search')),
     Glass(radius: 16, pad: const EdgeInsets.symmetric(horizontal: 14), child: TextField(controller: ctl,
-      decoration: InputDecoration(border: InputBorder.none, icon: const Icon(Icons.search, color: sub), hintText: c.t('search_hint')),
+      decoration: InputDecoration(border: InputBorder.none, icon: const Icon(PhosphorIconsRegular.magnifyingGlass, color: sub), hintText: c.t('search_hint')),
       textInputAction: TextInputAction.search, onSubmitted: go)),
     if (busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
     if (songs.isEmpty && !busy && hist.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 16),
@@ -851,9 +853,9 @@ class MiniPlayer extends StatelessWidget {
                       onTap: () => sn.data == true ? player.pause() : player.play(),
                       child: Container(width: 38, height: 38,
                         decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-                        child: Icon(sn.data == true ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        child: Icon(sn.data == true ? PhosphorIconsFill.pause : PhosphorIconsFill.play,
                           size: 24, color: col.bg)))),
-                    IconButton(icon: const Icon(Icons.skip_next_rounded, size: 28), onPressed: nextSong),
+                    IconButton(icon: const Icon(PhosphorIconsFill.skipForward, size: 28), onPressed: nextSong),
                   ])),
                 StreamBuilder<Duration>(stream: player.positionStream, builder: (_, ps) =>
                   StreamBuilder<Duration?>(stream: player.durationStream, builder: (_, ds) {
@@ -869,33 +871,12 @@ class MiniPlayer extends StatelessWidget {
 class GoogleMark extends StatelessWidget {
   const GoogleMark({super.key});
   @override
-  Widget build(BuildContext c) => Container(width: 22, height: 22, alignment: Alignment.center,
-    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-    child: ShaderMask(
-      shaderCallback: (r) => const LinearGradient(
-        colors: [Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853), Color(0xFF4285F4)],
-        begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(r),
-      child: const Text('G', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16, height: 1.1))));
+  Widget build(BuildContext c) => Image.asset('assets/google_g.png', width: 22, height: 22, fit: BoxFit.contain);
 }
 
 class GithubMark extends StatelessWidget {
   const GithubMark({super.key});
   @override
-  Widget build(BuildContext c) => CustomPaint(size: const Size(22, 22), painter: _GhPainter());
-}
-class _GhPainter extends CustomPainter {
-  @override
-  void paint(Canvas cv, Size sz) {
-    final w = sz.width, p = Paint()..color = Colors.white;
-    cv.drawCircle(Offset(w / 2, w / 2), w / 2, p);
-    final k = Paint()..color = Colors.black;
-    cv.drawCircle(Offset(w / 2, w * 0.46), w * 0.27, k);
-    cv.drawPath(Path()
-      ..moveTo(w * 0.27, w * 0.30)..lineTo(w * 0.33, w * 0.16)..lineTo(w * 0.45, w * 0.26)..close(), k);
-    cv.drawPath(Path()
-      ..moveTo(w * 0.73, w * 0.30)..lineTo(w * 0.67, w * 0.16)..lineTo(w * 0.55, w * 0.26)..close(), k);
-    cv.drawRect(Rect.fromLTWH(w * 0.44, w * 0.66, w * 0.12, w * 0.24), k);
-  }
-  @override
-  bool shouldRepaint(_) => false;
+  Widget build(BuildContext c) => Image.asset('assets/github_mark.png', width: 24, height: 24,
+    fit: BoxFit.contain, color: Colors.white, colorBlendMode: BlendMode.srcIn);
 }

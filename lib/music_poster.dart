@@ -11,6 +11,7 @@ import 'package:palette_generator/palette_generator.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'main.dart' show hdr, apiUrl, queue;
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 // Poster EVELYN. Konsep kartu kaca melayang terinspirasi kode "Poster Music"
 // (bot WhatsApp) karya Sinjuganteng; ditulis ulang untuk EVELYN.
@@ -387,7 +388,7 @@ class _PosterPageState extends State<PosterPage> {
 
   Widget _ph(Color c) => Container(
       color: c,
-      child: const Center(child: Icon(Icons.music_note_rounded, color: Colors.white54, size: 40)));
+      child: const Center(child: Icon(PhosphorIconsRegular.musicNotes, color: Colors.white54, size: 40)));
 
   Widget _bg() {
     final th = (widget.s['thumbnail'] ?? '').toString();
@@ -503,7 +504,7 @@ class _PosterPageState extends State<PosterPage> {
                               color: Colors.white.withOpacity(0.16),
                               borderRadius: BorderRadius.circular(99)),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(Icons.graphic_eq_rounded, size: w * 0.07, color: Colors.white70),
+                            Icon(PhosphorIconsRegular.waveform, size: w * 0.07, color: Colors.white70),
                             SizedBox(width: w * 0.02),
                             Text('EVELYN',
                                 style: TextStyle(
@@ -584,7 +585,7 @@ class _PosterPageState extends State<PosterPage> {
                     height: 13,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) =>
-                        const Icon(Icons.graphic_eq_rounded, size: 13, color: Colors.white))),
+                        const Icon(PhosphorIconsRegular.waveform, size: 13, color: Colors.white))),
             const SizedBox(width: 6),
             const Text('EVELYN',
                 style: TextStyle(
@@ -656,18 +657,18 @@ class _PosterPageState extends State<PosterPage> {
                 Wrap(spacing: 8, children: [
                   OutlinedButton.icon(
                       onPressed: cutBusy ? null : _pickPhoto,
-                      icon: const Icon(Icons.photo_library_rounded),
+                      icon: const Icon(PhosphorIconsRegular.images),
                       label: const Text('Pilih foto')),
                   OutlinedButton.icon(
                       onPressed: (photo == null || cutBusy) ? null : _cutout,
                       icon: cutBusy
                           ? const SizedBox(
                               width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.auto_fix_high_rounded),
+                          : const Icon(PhosphorIconsRegular.magicWand),
                       label: Text(cut == null ? 'Hapus latar' : 'Ulangi')),
                   OutlinedButton.icon(
                       onPressed: () => setState(_applyPreset),
-                      icon: const Icon(Icons.restart_alt_rounded),
+                      icon: const Icon(PhosphorIconsRegular.arrowClockwise),
                       label: const Text('Reset')),
                 ]),
                 if (style == 1)
@@ -704,13 +705,13 @@ class _PosterPageState extends State<PosterPage> {
                   Expanded(
                       child: FilledButton.tonalIcon(
                           onPressed: busy ? null : _save,
-                          icon: const Icon(Icons.download_rounded),
+                          icon: const Icon(PhosphorIconsRegular.downloadSimple),
                           label: Text(busy ? 'Memproses...' : 'Simpan'))),
                   const SizedBox(width: 10),
                   Expanded(
                       child: FilledButton.icon(
                           onPressed: busy ? null : _share,
-                          icon: const Icon(Icons.ios_share_rounded),
+                          icon: const Icon(PhosphorIconsRegular.share),
                           label: const Text('Bagikan'))),
                 ]),
                 const SizedBox(height: 8),
@@ -734,7 +735,7 @@ class _PosterPageState extends State<PosterPage> {
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.movie_creation_rounded),
+                            : const Icon(PhosphorIconsRegular.video),
                         label: Text(vidBusy
                             ? (vidMsg.isEmpty ? 'Memproses video...' : vidMsg)
                             : 'Buat video'))),

@@ -5,6 +5,7 @@ import 'main.dart';
 import 'playlists.dart';
 import 'theme.dart';
 import 'l10n.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class SharedPlaylist extends StatefulWidget {
   final String code;
@@ -41,7 +42,7 @@ class _SP extends State<SharedPlaylist> {
       SafeArea(child: Column(children: [
         Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
           Row(children: [
-            IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.pop(c)),
+            IconButton(icon: const Icon(PhosphorIconsRegular.arrowLeft), onPressed: () => Navigator.pop(c)),
           ]),
           if (d == null) Padding(padding: const EdgeInsets.symmetric(vertical: 80),
             child: Center(child: missing
@@ -66,7 +67,7 @@ class _SP extends State<SharedPlaylist> {
                 queue.value = l.skip(1).toList();
                 playSong(l.first);
               },
-              icon: const Icon(Icons.play_arrow_rounded), label: Text(c.t('play_all'))),
+              icon: const Icon(PhosphorIconsFill.play), label: Text(c.t('play_all'))),
             const SizedBox(height: 10),
             for (final s in songs) SongTile(Map.from(s)),
             const SizedBox(height: 12),

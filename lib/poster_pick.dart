@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'playlists.dart' show coverBox;
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 Future<List<Map>?> pickPosterSongs(BuildContext c, List songs) {
   final chosen = <int>[];
@@ -41,7 +42,7 @@ Future<List<Map>?> pickPosterSongs(BuildContext c, List songs) {
                                     color: Colors.black,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800)))
-                        : const Icon(Icons.radio_button_unchecked_rounded,
+                        : const Icon(PhosphorIconsRegular.circle,
                             color: Colors.white38),
                     onTap: () => setS(() {
                       if (n >= 0) {
@@ -65,7 +66,7 @@ Future<List<Map>?> pickPosterSongs(BuildContext c, List songs) {
                       : () => Navigator.pop(d, [
                             for (final i in chosen) Map.from(songs[i] as Map)
                           ]),
-                  icon: const Icon(Icons.photo_size_select_actual_rounded),
+                  icon: const Icon(PhosphorIconsRegular.imageSquare),
                   label: Text(chosen.isEmpty
                       ? 'Pilih minimal 1 lagu'
                       : 'Buat poster (${chosen.length})'),

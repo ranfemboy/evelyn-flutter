@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class SettingsPage extends StatefulWidget {
   final VoidCallback onLogout;
@@ -44,7 +45,7 @@ class _ST extends State<SettingsPage> {
       const Positioned.fill(child: Backdrop()),
       SafeArea(child: Column(children: [
         Row(children: [
-          IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(x).pop()),
+          IconButton(icon: const Icon(PhosphorIconsRegular.arrowLeft), onPressed: () => Navigator.of(x).pop()),
           Text(x.t('profile'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         ]),
         Expanded(child: ProfilePage(onLogout: () {
@@ -77,14 +78,14 @@ class _ST extends State<SettingsPage> {
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           CircleAvatar(radius: 30, backgroundColor: Colors.white24,
             backgroundImage: avatar != null ? NetworkImage(avatar) : null,
-            child: avatar == null ? const Icon(Icons.person, color: Colors.white) : null),
+            child: avatar == null ? const Icon(PhosphorIconsRegular.user, color: Colors.white) : null),
           const SizedBox(width: 14),
           Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${u?['display_name'] ?? '...'}', maxLines: 1, overflow: TextOverflow.ellipsis,
               style: serif(22, w: FontWeight.w800, color: Colors.white)),
             Text('@${u?['username'] ?? ''}', style: const TextStyle(color: Colors.white70, fontSize: 13)),
           ])),
-          const Icon(Icons.chevron_right_rounded, color: Colors.white70),
+          const Icon(PhosphorIconsRegular.caretRight, color: Colors.white70),
         ]))));
   }
 
@@ -201,10 +202,10 @@ class _ST extends State<SettingsPage> {
       profileCard(c),
       section(c, 'Mode'),
       group(c, [
-        row(c, appMode.value == 'anime' ? Icons.music_note_rounded : Icons.play_circle_outline_rounded,
+        row(c, appMode.value == 'anime' ? PhosphorIconsRegular.musicNotes : PhosphorIconsRegular.playCircle,
           appMode.value == 'anime' ? 'Kembali ke Musik' : 'Masuk ke Anime',
           onTap: () => switchMode(appMode.value == 'anime' ? 'music' : 'anime'),
-          trailing: Icon(Icons.chevron_right_rounded, color: sub)),
+          trailing: Icon(PhosphorIconsRegular.caretRight, color: sub)),
       ]),
       section(c, c.t('s_appearance')),
       group(c, [themeRow(c)]),
@@ -214,30 +215,30 @@ class _ST extends State<SettingsPage> {
       group(c, [langRow(c)]),
       section(c, 'Privasi'),
       group(c, [
-        row(c, Icons.visibility_outlined, 'Tampilkan aktivitas di profil',
+        row(c, PhosphorIconsRegular.eye, 'Tampilkan aktivitas di profil',
           trailing: Switch(value: showAct != false, onChanged: (v) => togglePriv(v))),
       ]),
       section(c, c.t('s_player')),
       group(c, [
-        row(c, Icons.graphic_eq_rounded, c.t('island'), onTap: toggleIsland,
+        row(c, PhosphorIconsRegular.waveform, c.t('island'), onTap: toggleIsland,
           trailing: Switch(value: islandOn, onChanged: (_) => toggleIsland())),
       ]),
       section(c, c.t('s_permissions')),
       group(c, [
-        row(c, Icons.picture_in_picture_alt_rounded, c.t('overlay'), onTap: () => Island.ask(),
-          trailing: Icon(Icons.chevron_right_rounded, color: sub)),
+        row(c, PhosphorIconsRegular.screencast, c.t('overlay'), onTap: () => Island.ask(),
+          trailing: Icon(PhosphorIconsRegular.caretRight, color: sub)),
       ]),
       section(c, c.t('s_about')),
       group(c, [
-        row(c, Icons.info_outline_rounded, c.t('version'), trailing: Text('0.1.0', style: TextStyle(color: sub))),
-        row(c, Icons.privacy_tip_outlined, c.t('privacy'), onTap: () => launchUrl(Uri.parse('https://evelynn.biz.id/privacy'), mode: LaunchMode.externalApplication),
-          trailing: Icon(Icons.chevron_right_rounded, color: sub)),
-        row(c, Icons.description_outlined, c.t('terms'), onTap: () => launchUrl(Uri.parse('https://evelynn.biz.id/terms'), mode: LaunchMode.externalApplication),
-          trailing: Icon(Icons.chevron_right_rounded, color: sub)),
+        row(c, PhosphorIconsRegular.info, c.t('version'), trailing: Text('0.1.0', style: TextStyle(color: sub))),
+        row(c, PhosphorIconsRegular.shieldCheck, c.t('privacy'), onTap: () => launchUrl(Uri.parse('https://evelynn.biz.id/privacy'), mode: LaunchMode.externalApplication),
+          trailing: Icon(PhosphorIconsRegular.caretRight, color: sub)),
+        row(c, PhosphorIconsRegular.fileText, c.t('terms'), onTap: () => launchUrl(Uri.parse('https://evelynn.biz.id/terms'), mode: LaunchMode.externalApplication),
+          trailing: Icon(PhosphorIconsRegular.caretRight, color: sub)),
       ]),
       section(c, c.t('s_session')),
       group(c, [
-        row(c, Icons.logout_rounded, c.t('logout'), onTap: widget.onLogout, color: Colors.redAccent),
+        row(c, PhosphorIconsRegular.signOut, c.t('logout'), onTap: widget.onLogout, color: Colors.redAccent),
       ]),
       const SizedBox(height: 16),
     ]);

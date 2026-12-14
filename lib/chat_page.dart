@@ -21,6 +21,7 @@ import 'user_profile_page.dart';
 import 'socket.dart' show botUserId;
 import 'report_dialog.dart';
 import 'socket.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 String _hm(dynamic v) {
   final t = DateTime.tryParse('$v')?.toLocal();
@@ -61,10 +62,10 @@ class _ChatListPageState extends State<ChatListPage> {
       child: Glass(radius: 16, child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         leading: CircleAvatar(backgroundColor: EvelynColors.of(c).fg.withOpacity(0.15),
-          child: Icon(Icons.public_rounded, color: EvelynColors.of(c).fg, size: 22)),
+          child: Icon(PhosphorIconsRegular.globe, color: EvelynColors.of(c).fg, size: 22)),
         title: const Text('Chat Global', style: TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text('Satu ruang publik untuk semua pengguna', style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 12.5)),
-        trailing: Icon(Icons.chevron_right_rounded, color: EvelynColors.of(c).sub),
+        trailing: Icon(PhosphorIconsRegular.caretRight, color: EvelynColors.of(c).sub),
         onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const GlobalChatPage())),
       )));
 
@@ -200,6 +201,9 @@ class _ChatPageState extends State<ChatPage> {
       if (sig == _sig && loaded && !err) return;
       _sig = sig;
       final pend = msgs.where((m) => m['pending'] == true || m['failed'] == true).toList();
+      final listMine = list.where((e) => e['mine'] == true).toList();
+      pend.removeWhere((e) => e['pending'] == true &&
+          listMine.any((y) => '${y['body']}' == '${e['body']}' && '${y['type'] ?? 'text'}' == '${e['type'] ?? 'text'}'));
       setState(() { msgs = [...list, ...pend]; loaded = true; err = false; });
       _toBottom();
     } catch (_) {
@@ -213,9 +217,12 @@ class _ChatPageState extends State<ChatPage> {
     setState(() { m['pending'] = false; m['failed'] = true; });
   }
 
+  bool _sending = false;
+
   Future<void> _send({Map? retry}) async {
     final text = retry != null ? '${retry['body']}' : _txt.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _sending) return;
+    _sending = true;
     final rep = retry != null && '${retry['reply_to_id'] ?? ''}'.isNotEmpty
         ? {'id': '${retry['reply_to_id']}', 'reply_preview': retry['reply_preview']}
         : _replyTo;
@@ -251,13 +258,15 @@ class _ChatPageState extends State<ChatPage> {
       if (r.statusCode == 200) {
         final m = Map<String, dynamic>.from(jsonDecode(r.body) as Map);
         setState(() {
-          msgs.removeWhere((e) => e['id'] == tmp);
+          msgs.removeWhere((e) => e['id'] == tmp ||
+              (e['pending'] == true && '${e['body']}' == '${m['body']}'));
           if (!msgs.any((e) => e['id'] == m['id'])) msgs.add(m);
         });
         _sig = '';
       } else {
         _fail(local);
       }
+      _sending = false;
     } catch (_) {
       _fail(local);
     }
@@ -273,7 +282,7 @@ class _ChatPageState extends State<ChatPage> {
         width: w, height: w, fit: w == null ? BoxFit.contain : BoxFit.cover,
         errorBuilder: (_, __, ___) => SizedBox(
             width: w ?? 200, height: w ?? 120,
-            child: const Center(child: Icon(Icons.broken_image_rounded))));
+            child: const Center(child: Icon(PhosphorIconsRegular.imageBroken))));
   }
 
   Widget _content(BuildContext c, Map m, Color fg) {
@@ -319,6 +328,8 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  bool _sendingImage = false;
+
   Future<void> _sendImage({Uint8List? bytes, String? mime, Map? retry}) async {
     final Uint8List b = bytes ?? (retry!['bytes'] as Uint8List);
     final String mt = mime ?? '${retry!['mime']}';
@@ -340,7 +351,8 @@ class _ChatPageState extends State<ChatPage> {
       if (r.statusCode == 200) {
         final m = Map<String, dynamic>.from(jsonDecode(r.body) as Map);
         setState(() {
-          msgs.removeWhere((e) => e['id'] == tmp);
+          msgs.removeWhere((e) => e['id'] == tmp ||
+              (e['pending'] == true && '${e['body']}' == '${m['body']}'));
           if (!msgs.any((e) => e['id'] == m['id'])) msgs.add(m);
         });
         _sig = '';
@@ -368,6 +380,8 @@ class _ChatPageState extends State<ChatPage> {
     _txt.value = TextEditingValue(text: newText,
       selection: TextSelection.collapsed(offset: pos + txt.length));
   }
+
+  bool _sendingSticker = false;
 
   Future<void> _sendSticker({String? id, Map? retry}) async {
     final String sid = id ?? '${retry!['body']}';
@@ -507,7 +521,7 @@ class _ChatPageState extends State<ChatPage> {
             const SizedBox(height: 8),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.photo_library_rounded),
+              leading: const Icon(PhosphorIconsRegular.images),
               title: const Text('Dari galeri'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -516,7 +530,7 @@ class _ChatPageState extends State<ChatPage> {
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.hide_image_outlined),
+              leading: const Icon(PhosphorIconsRegular.imageBroken),
               title: const Text('Hapus wallpaper'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -637,7 +651,7 @@ class _ChatPageState extends State<ChatPage> {
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
-            leading: const Icon(Icons.reply_rounded),
+            leading: const Icon(PhosphorIconsRegular.arrowUUpLeft),
             title: const Text('Balas'),
             onTap: () {
               Navigator.pop(ctx);
@@ -647,7 +661,7 @@ class _ChatPageState extends State<ChatPage> {
           ),
           if (isText)
             ListTile(
-              leading: const Icon(Icons.copy_rounded),
+              leading: const Icon(PhosphorIconsRegular.copy),
               title: const Text('Salin'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -657,7 +671,7 @@ class _ChatPageState extends State<ChatPage> {
             ),
           if (mine)
             ListTile(
-              leading: const Icon(Icons.delete_outline_rounded),
+              leading: const Icon(PhosphorIconsRegular.trash),
               title: const Text('Hapus untuk semua'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -666,7 +680,7 @@ class _ChatPageState extends State<ChatPage> {
             )
           else
             ListTile(
-              leading: const Icon(Icons.flag_outlined),
+              leading: const Icon(PhosphorIconsRegular.flag),
               title: const Text('Laporkan pesan'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -692,7 +706,7 @@ class _ChatPageState extends State<ChatPage> {
               style: TextStyle(color: k.fg, fontWeight: FontWeight.w700))),
           ])),
         const Spacer(),
-        IconButton(tooltip: 'Wallpaper', onPressed: _wpSheet, icon: Icon(Icons.wallpaper_rounded, color: k.sub)),
+        IconButton(tooltip: 'Wallpaper', onPressed: _wpSheet, icon: Icon(PhosphorIconsRegular.imageSquare, color: k.sub)),
         PopupMenuButton<String>(
           onSelected: _menu,
           itemBuilder: (_) => [
@@ -840,7 +854,7 @@ Widget _bubble(BuildContext c, dynamic k, Map m) {
         borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withOpacity(0.14))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.flag_rounded, size: 16, color: k.fg),
+          Icon(PhosphorIconsFill.flag, size: 16, color: k.fg),
           const SizedBox(width: 6),
           Text('Laporan $ruang', style: TextStyle(color: k.fg, fontSize: 12.5, fontWeight: FontWeight.w800)),
           const Spacer(),
@@ -900,9 +914,9 @@ Widget _bubble(BuildContext c, dynamic k, Map m) {
           Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            IconButton(onPressed: _pickEmoji, icon: Icon(Icons.emoji_emotions_outlined, color: k.fg)),
-            IconButton(onPressed: _pickSticker, icon: Icon(Icons.sticky_note_2_outlined, color: k.fg)),
-            IconButton(onPressed: _pickImage, icon: Icon(Icons.image_rounded, color: k.fg)),
+            IconButton(onPressed: _pickEmoji, icon: Icon(PhosphorIconsRegular.smiley, color: k.fg)),
+            IconButton(onPressed: _pickSticker, icon: Icon(PhosphorIconsRegular.sticker, color: k.fg)),
+            IconButton(onPressed: _pickImage, icon: Icon(PhosphorIconsRegular.image, color: k.fg)),
             Expanded(
               child: TextField(
                 controller: _txt,
@@ -921,7 +935,7 @@ Widget _bubble(BuildContext c, dynamic k, Map m) {
               ),
             ),
             const SizedBox(width: 8),
-            IconButton(onPressed: _send, icon: Icon(Icons.send_rounded, color: k.fg)),
+            IconButton(onPressed: _send, icon: Icon(PhosphorIconsRegular.paperPlaneRight, color: k.fg)),
           ]),
         ),
         ]),

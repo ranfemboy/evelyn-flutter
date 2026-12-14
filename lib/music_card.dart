@@ -6,6 +6,7 @@ import 'package:palette_generator/palette_generator.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'playlists.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class MusicCardPage extends StatefulWidget {
   final Map s;
@@ -67,7 +68,7 @@ class _MC extends State<MusicCardPage> {
   }
 
   Widget _brand() => Row(mainAxisSize: MainAxisSize.min, children: const [
-    Icon(Icons.graphic_eq_rounded, size: 18, color: Colors.white70),
+    Icon(PhosphorIconsRegular.waveform, size: 18, color: Colors.white70),
     SizedBox(width: 6),
     Text('EVELYN', style: TextStyle(fontSize: 12, letterSpacing: 2,
       fontWeight: FontWeight.w800, color: Colors.white70)),
@@ -117,7 +118,7 @@ class _MC extends State<MusicCardPage> {
       Row(children: [
         Expanded(child: _txt(TextAlign.left)),
         const SizedBox(width: 8),
-        const Icon(Icons.graphic_eq_rounded, color: Colors.white54),
+        const Icon(PhosphorIconsRegular.waveform, color: Colors.white54),
       ]),
     ]));
 
@@ -147,7 +148,7 @@ class _MC extends State<MusicCardPage> {
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 16, 8),
         child: Row(children: [
-          IconButton(icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32, color: Colors.white),
+          IconButton(icon: const Icon(PhosphorIconsRegular.caretDown, size: 32, color: Colors.white),
             onPressed: () => Navigator.pop(c)),
           const Text('Kartu musik', style: TextStyle(fontSize: 18,
             fontWeight: FontWeight.w800, color: Colors.white)),

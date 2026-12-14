@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'crop_page.dart';
+import 'owner_badge.dart' show ownerNameRow;
 import 'main.dart';
 import 'playlists.dart';
 import 'theme.dart';
 import 'l10n.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class ProfilePage extends StatefulWidget {
   final VoidCallback onLogout;
@@ -34,15 +36,17 @@ class _PF extends State<ProfilePage> {
 
   Future<void> pick(String kind) async {
     if (up) return;
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery,
-      maxWidth: kind == 'banner' ? 1600 : 800, imageQuality: 85);
+    // Tanpa maxWidth/imageQuality agar GIF tetap utuh (bukan dire-encode jadi PNG).
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (x == null) return;
     final raw = await x.readAsBytes();
     if (!mounted) return;
     String mime = 'image/png';
     List<int> bytes = const [];
-    if (kind == 'banner' && x.path.toLowerCase().endsWith('.gif')) {
-      // GIF: kirim file asli tanpa crop (backend menerima image/gif, maks 5MB via server)
+    final isGif = x.path.toLowerCase().endsWith('.gif');
+    if (isGif) {
+      // GIF (avatar & banner): kirim file asli tanpa crop — animasi tetap jalan
+      // karena backend menerima image/gif dan semua tampilan memakai NetworkImage.
       bytes = raw; mime = 'image/gif';
     } else {
       final b = await cropImage(context, raw, ratio: kind == 'banner' ? 3 : 1, outWidth: kind == 'banner' ? 1280 : 640, circle: kind != 'banner');
@@ -132,7 +136,7 @@ class _PF extends State<ProfilePage> {
                   ? Image.network('$banner', fit: BoxFit.cover, width: double.infinity, height: bh,
                       errorBuilder: (_, __, ___) => const SizedBox.shrink())
                   : Center(child: Text(c.t('p_banner_hint'), style: TextStyle(color: k.sub))))))),
-          Positioned(right: 10, top: 10, child: IgnorePointer(child: badge(Icons.photo_camera_rounded))),
+          Positioned(right: 10, top: 10, child: IgnorePointer(child: badge(PhosphorIconsRegular.camera))),
           Positioned(left: 16, top: bh - 44, child: GestureDetector(
             onTap: () => pick('avatar'),
             child: Stack(children: [
@@ -140,14 +144,14 @@ class _PF extends State<ProfilePage> {
                 decoration: BoxDecoration(color: k.bg, shape: BoxShape.circle),
                 child: CircleAvatar(radius: 44, backgroundColor: k.glassA,
                   backgroundImage: avatar != null ? NetworkImage('$avatar') : null,
-                  child: avatar == null ? const Icon(Icons.person, size: 40) : null)),
-              Positioned(right: 2, bottom: 2, child: badge(Icons.photo_camera_rounded)),
+                  child: avatar == null ? const Icon(PhosphorIconsRegular.user, size: 40) : null)),
+              Positioned(right: 2, bottom: 2, child: badge(PhosphorIconsRegular.camera)),
             ]))),
         ]));
       }),
       const SizedBox(height: 6),
-      Text('${u?['display_name'] ?? '...'}', maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: serif(28, w: FontWeight.w800)),
+      ownerNameRow(u?['is_owner'] == true, '${u?['display_name'] ?? '...'}',
+        serif(28, w: FontWeight.w800), badgeSize: 22),
       const SizedBox(height: 2),
       Text('@${u?['username'] ?? ''}  ·  ${u?['provider'] ?? ''}', style: TextStyle(color: k.sub)),
       const SizedBox(height: 20),
@@ -160,27 +164,27 @@ class _PF extends State<ProfilePage> {
         style: FilledButton.styleFrom(backgroundColor: EvelynColors.of(c).fg,
           foregroundColor: EvelynColors.of(c).bg, shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(vertical: 15)),
-        onPressed: rename, icon: const Icon(Icons.edit_rounded, size: 18),
+        onPressed: rename, icon: const Icon(PhosphorIconsRegular.pencil, size: 18),
         label: Text(c.t('p_rename'), style: const TextStyle(fontWeight: FontWeight.w800)))),
       const SizedBox(height: 10),
       Row(children: [
-        pillBtn(k, Icons.account_circle_rounded, c.t('p_photo_s'), () => pick('avatar')),
+        pillBtn(k, PhosphorIconsRegular.userCircle, c.t('p_photo_s'), () => pick('avatar')),
         const SizedBox(width: 10),
-        pillBtn(k, Icons.image_rounded, c.t('p_banner_s'), () => pick('banner')),
+        pillBtn(k, PhosphorIconsRegular.image, c.t('p_banner_s'), () => pick('banner')),
       ]),
       const SizedBox(height: 10),
       Row(children: [
         Expanded(child: OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: k.fg, shape: const StadiumBorder(),
             side: BorderSide(color: k.glassBorder), padding: const EdgeInsets.symmetric(vertical: 14)),
-          onPressed: editBio, icon: const Icon(Icons.notes_rounded, size: 18),
+          onPressed: editBio, icon: const Icon(PhosphorIconsRegular.note, size: 18),
           label: const Text('Bio', style: TextStyle(fontWeight: FontWeight.w700)))),
         if (banner != null) ...[
           const SizedBox(width: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: k.fg, shape: const StadiumBorder(),
               side: BorderSide(color: k.glassBorder), padding: const EdgeInsets.symmetric(vertical: 14)),
-            onPressed: delBanner, icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            onPressed: delBanner, icon: const Icon(PhosphorIconsRegular.trash, size: 18),
             label: const Text('Hapus banner')),
         ],
       ]),

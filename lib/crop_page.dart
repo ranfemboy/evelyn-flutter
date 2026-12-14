@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 Future<Uint8List?> cropImage(BuildContext c, Uint8List src,
     {required double ratio, required int outWidth, bool circle = false}) =>
@@ -46,7 +47,7 @@ class _CropPageState extends State<CropPage> {
       appBar: AppBar(
         backgroundColor: Colors.black, foregroundColor: Colors.white,
         title: const Text('Atur foto'),
-        actions: [IconButton(icon: const Icon(Icons.check_rounded), onPressed: _busy ? null : _done)]),
+        actions: [IconButton(icon: const Icon(PhosphorIconsRegular.check), onPressed: _busy ? null : _done)]),
       body: Column(children: [
         Expanded(child: Center(child: SizedBox(width: w, height: h,
           child: Stack(fit: StackFit.expand, children: [

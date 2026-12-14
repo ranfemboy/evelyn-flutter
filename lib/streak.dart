@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'main.dart';
 import 'theme.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 String _jakartaDay([DateTime? t]) {
   final d = (t ?? DateTime.now()).toUtc().add(const Duration(hours: 7));
@@ -254,7 +255,7 @@ class _StreakPageState extends State<StreakPage> with SingleTickerProviderStateM
                     boxShadow: [BoxShadow(color: _orange.withOpacity(0.35), blurRadius: glow)],
                   ),
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    const Icon(Icons.workspace_premium_rounded, color: _orange),
+                    const Icon(PhosphorIconsRegular.crown, color: _orange),
                     const SizedBox(width: 8),
                     Text('Milestone $cur hari tercapai',
                         style: TextStyle(color: k.fg, fontWeight: FontWeight.w700)),
@@ -294,7 +295,7 @@ class _StreakPageState extends State<StreakPage> with SingleTickerProviderStateM
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             for (final n in _miles)
               Column(children: [
-                Icon(longest >= n ? Icons.check_circle_rounded : Icons.circle_outlined,
+                Icon(longest >= n ? PhosphorIconsRegular.checkCircle : PhosphorIconsRegular.circle,
                     color: longest >= n ? _orange : k.sub, size: 22),
                 const SizedBox(height: 4),
                 Text('$n hari', style: TextStyle(color: k.sub, fontSize: 11)),

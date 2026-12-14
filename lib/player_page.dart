@@ -12,6 +12,7 @@ import 'player_eq.dart';
 import 'music_card.dart';
 import 'music_poster.dart';
 import 'l10n.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 String mmss(Duration d) =>
     '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -60,7 +61,7 @@ class _FP extends State<FullPlayer> {
           colors: [_bg, Colors.black])))),
       SafeArea(child: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 0), child: Row(children: [
-          IconButton(icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32, color: Colors.white), onPressed: () => Navigator.pop(c)),
+          IconButton(icon: const Icon(PhosphorIconsRegular.caretDown, size: 32, color: Colors.white), onPressed: () => Navigator.pop(c)),
           Expanded(child: Text(c.t('now_playing').toUpperCase(), textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, letterSpacing: 2.5, fontWeight: FontWeight.w700, color: Colors.white70))),
           const SizedBox(width: 48),
@@ -83,38 +84,38 @@ class _FP extends State<FullPlayer> {
             Row(children: [
               ValueListenableBuilder<Set<String>>(valueListenable: likedIds, builder: (_, ids, __) {
                 final on = ids.contains('${s['id']}');
-                return _pill(on ? Icons.favorite_rounded : Icons.favorite_border_rounded, () => toggleLike(Map.from(s)), on: on);
+                return _pill(on ? PhosphorIconsFill.heart : PhosphorIconsRegular.heart, () => toggleLike(Map.from(s)), on: on);
               }),
               const SizedBox(width: 10),
-              _pill(Icons.queue_music_rounded, () => openPage(c, c.t('queue'), const QueuePage())),
+              _pill(PhosphorIconsRegular.queue, () => openPage(c, c.t('queue'), const QueuePage())),
               const SizedBox(width: 10),
-              _pill(Icons.lyrics_rounded, () => Navigator.push(c, MaterialPageRoute(builder: (_) => const LyricsPage()))),
+              _pill(PhosphorIconsRegular.microphoneStage, () => Navigator.push(c, MaterialPageRoute(builder: (_) => const LyricsPage()))),
               const SizedBox(width: 10),
-              _pill(Icons.ios_share_rounded, () => Navigator.push(c, MaterialPageRoute(builder: (_) => MusicCardPage(s: s)))),
+              _pill(PhosphorIconsRegular.share, () => Navigator.push(c, MaterialPageRoute(builder: (_) => MusicCardPage(s: s)))),
               
               const SizedBox(width: 10),
-              _pill(Icons.more_horiz_rounded, () => songSheet(c, Map.from(s))),
+              _pill(PhosphorIconsRegular.dotsThree, () => songSheet(c, Map.from(s))),
             ]),
             const SizedBox(height: 18),
             const SeekBar(),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               ValueListenableBuilder<bool>(valueListenable: shuffleOn, builder: (_, on, __) => IconButton(
-                iconSize: 26, icon: Icon(Icons.shuffle_rounded, color: on ? Colors.white : Colors.white70),
+                iconSize: 26, icon: Icon(PhosphorIconsRegular.shuffle, color: on ? Colors.white : Colors.white70),
                 onPressed: () => setShuffle(!on))),
-              IconButton(iconSize: 40, icon: const Icon(Icons.skip_previous_rounded, color: Colors.white),
+              IconButton(iconSize: 40, icon: const Icon(PhosphorIconsFill.skipBack, color: Colors.white),
                 onPressed: prevSong),
               StreamBuilder<bool>(stream: player.playingStream, builder: (_, sn) => GestureDetector(
                 onTap: () => sn.data == true ? player.pause() : player.play(),
                 child: Container(width: 72, height: 72,
                   decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                  child: Icon(sn.data == true ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  child: Icon(sn.data == true ? PhosphorIconsFill.pause : PhosphorIconsFill.play,
                     size: 42, color: Colors.black)))),
-              IconButton(iconSize: 40, icon: const Icon(Icons.skip_next_rounded, color: Colors.white),
+              IconButton(iconSize: 40, icon: const Icon(PhosphorIconsFill.skipForward, color: Colors.white),
                 onPressed: nextSong),
               ValueListenableBuilder<Rep>(valueListenable: repeatMode, builder: (_, m, __) => IconButton(
                 iconSize: 26,
-                icon: Icon(m == Rep.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                icon: Icon(m == Rep.one ? PhosphorIconsRegular.repeatOnce : PhosphorIconsRegular.repeat,
                   color: m == Rep.off ? Colors.white70 : Colors.white),
                 onPressed: cycleRepeat)),
             ]),

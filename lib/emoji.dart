@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'emoji_data.dart';
 import 'main.dart' show store;
 import 'stickers.dart' show kStickerCats;
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class EmojiSet {
   /// Folder aset gambar emoji (bisa diganti tanpa menyentuh kode lain).
@@ -180,8 +181,9 @@ Future<List<String>> recentStickers() async {
   try {
     final s = await store.read(key: _kSticker);
     final l = (s == null || s.isEmpty) ? <String>[] : List<String>.from(jsonDecode(s));
-    final known = kStickerCats.values.expand((x) => x).toSet();
-    return l.where(known.contains).take(20).toList(); // buang id yang sudah tidak dikenal
+    // stiker bawaan (id) + stiker pack (URL) + stiker pribadi (file:)
+    return l.where((id) => id.startsWith('http') || id.startsWith('file:') ||
+        kStickerCats.values.expand((x) => x).contains(id)).take(20).toList();
   } catch (_) { return []; }
 }
 
@@ -217,9 +219,9 @@ Future<void> rememberSkin(String base, String code) async {
 // ==================== PICKER ====================
 /// Icon Material per kategori (bukan emoji), urutan = EmojiSet.categories.
 const List<IconData> emojiCatIcons = [
-  Icons.sentiment_satisfied_alt, Icons.mood, Icons.pets, Icons.restaurant,
-  Icons.directions_car, Icons.sports_soccer, Icons.lightbulb_outline,
-  Icons.tag, Icons.flag_outlined,
+  PhosphorIconsRegular.smiley, PhosphorIconsRegular.smiley, PhosphorIconsRegular.pawPrint, Icons.restaurant,
+  PhosphorIconsRegular.car, PhosphorIconsRegular.soccerBall, PhosphorIconsRegular.lightbulb,
+  PhosphorIconsRegular.tag, PhosphorIconsRegular.flag,
 ];
 
 /// Ubah kode file emoji ('1f600') jadi karakter unicode asli ('\u{1F600}') agar
@@ -307,9 +309,9 @@ class _EmojiPickerSheetState extends State<EmojiPickerSheet> {
           onChanged: (v) => setState(() => query = v),
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(hintText: 'Cari emoji...', hintStyle: TextStyle(color: Colors.white.withOpacity(0.35)),
-            prefixIcon: const Icon(Icons.search_rounded, color: Colors.white38, size: 20),
+            prefixIcon: const Icon(PhosphorIconsRegular.magnifyingGlass, color: Colors.white38, size: 20),
             suffixIcon: query.isEmpty ? null : IconButton(
-              icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white54),
+              icon: const Icon(PhosphorIconsRegular.x, size: 18, color: Colors.white54),
               onPressed: () { _ctrl.clear(); setState(() => query = ''); }),
             isDense: true, filled: true, fillColor: Colors.white.withOpacity(0.06),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
@@ -317,10 +319,10 @@ class _EmojiPickerSheetState extends State<EmojiPickerSheet> {
         // tab kategori (ikon Material)
         SizedBox(height: 40, child: Row(children: [
           const SizedBox(width: 4),
-          _tab(0, Icons.history),
+          _tab(0, PhosphorIconsRegular.clockCounterClockwise),
           for (var i = 0; i < EmojiSet.categories.length; i++) _tab(i + 1, emojiCatIcons[i]),
           const Spacer(),
-          IconButton(icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.white38),
+          IconButton(icon: const Icon(PhosphorIconsRegular.trash, size: 18, color: Colors.white38),
             tooltip: 'Hapus riwayat',
             onPressed: () async {
               final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'emoji.dart' show EmojiParser, EmojiText, showEmojiPicker, emojiStr;
+import 'owner_badge.dart' show ownerNameRow;
 import 'chat_reply.dart' show SwipeReply, ReplyBar, QuoteBlock, TimePill, ReplyStyle, emojiOnlyCount, replyPreviewOf;
 import 'main.dart' show apiUrl, token, getJ, Glass, Backdrop, myUid;
 import 'playlists.dart' show coverBox;
@@ -12,6 +13,7 @@ import 'theme.dart';
 import 'socket.dart';
 import 'report_dialog.dart';
 import 'user_profile_page.dart' show openProfileSheet;
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 String _hm(dynamic v) {
   final t = DateTime.tryParse('$v')?.toLocal();
@@ -48,6 +50,10 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
       if (!mounted) return;
       final id = '${m['id']}';
       if (items.any((x) => '${x['id']}' == id)) return;
+      // Pesan kita sendiri sudah tampil sebagai bubble pending tmp —
+      // jangan tambah duplikat sebelum respons POST menghapus tmp.
+      if (items.any((x) => x['pending'] == true &&
+          '${x['body']}' == '${m['body'] ?? ''}' && '${x['type'] ?? 'text'}' == '${m['type'] ?? 'text'}')) return;
       setState(() { items = [...items, m]; });
       _toBottom();
     });
@@ -65,6 +71,11 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
           items = [...olds, ...items];
         } else if (!silent || items.isEmpty) {
           items = list;
+        } else {
+          // poll silent: buang pending tmp yang sudah tersimpan di server
+          final mine = list.where((e) => e['mine'] == true).toList();
+          items = items.where((e) => !(e['pending'] == true &&
+              mine.any((y) => '${y['body']}' == '${e['body']}' && '${y['type'] ?? 'text'}' == '${e['type'] ?? 'text'}'))).toList();
         }
         more = list.length >= 50;
         loaded = true; err = false;
@@ -104,6 +115,8 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
       if (r.statusCode == 200) {
         ctrl.clear();
         final m = jsonDecode(r.body);
+        items.removeWhere((x) => x['pending'] == true &&
+            '${x['body']}' == '${m['body'] ?? ''}' && '${x['type'] ?? 'text'}' == '${m['type'] ?? 'text'}');
         if (!items.any((x) => '${x['id']}' == '${m['id']}')) {
           setState(() { items = [...items, m]; });
           _toBottom();
@@ -124,7 +137,7 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
       const Positioned.fill(child: Backdrop()),
       SafeArea(child: Column(children: [
         Row(children: [
-          IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(c).pop()),
+          IconButton(icon: const Icon(PhosphorIconsRegular.arrowLeft), onPressed: () => Navigator.of(c).pop()),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Chat Global', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             Text(LiveSocket.I.connected ? 'Real-time' : 'Terhubung...', style: TextStyle(color: k.sub, fontSize: 11)),
@@ -135,12 +148,12 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
           ? const Center(child: CircularProgressIndicator())
           : err && items.isEmpty
             ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.cloud_off_rounded, size: 40, color: k.sub),
+                Icon(PhosphorIconsRegular.cloudSlash, size: 40, color: k.sub),
                 const SizedBox(height: 10), Text('Gagal memuat', style: TextStyle(color: k.sub)),
                 TextButton(onPressed: _load, child: const Text('Coba lagi'))]))
             : items.isEmpty
               ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.public_rounded, size: 44, color: k.sub),
+                  Icon(PhosphorIconsRegular.globe, size: 44, color: k.sub),
                   const SizedBox(height: 10),
                   Text('Belum ada pesan. Mulai ngobrol!', style: TextStyle(color: k.sub)),
                 ]))
@@ -167,7 +180,7 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
               style: TextStyle(color: k.fg, fontSize: 14.5),
               decoration: InputDecoration(hintText: 'Tulis pesan...', hintStyle: TextStyle(color: k.sub),
                 border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12)))),
-            IconButton(icon: const Icon(Icons.emoji_emotions_outlined, color: Colors.white54),
+            IconButton(icon: const Icon(PhosphorIconsRegular.smiley, color: Colors.white54),
               onPressed: () async {
                 final code = await showEmojiPicker(context, (_) {});
                 if (code == null || !context.mounted) return;
@@ -180,7 +193,7 @@ class _GlobalChatPageState extends State<GlobalChatPage> {
               }),
             IconButton(icon: sending
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : Icon(Icons.send_rounded, color: k.fg), onPressed: _send),
+              : Icon(PhosphorIconsRegular.paperPlaneRight, color: k.fg), onPressed: _send),
           ])),
       ])),
     ]));
@@ -201,8 +214,8 @@ Widget _bubble(Map m, k) {
       body = Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min, children: [
           if (!mine) GestureDetector(onTap: () => _openProfile(u),
-            child: Text('${u['display_name'] ?? u['username'] ?? '?'}',
-              style: TextStyle(color: k.sub, fontSize: 12, fontWeight: FontWeight.w700))),
+            child: ownerNameRow(u['is_owner'] == true, '${u['display_name'] ?? u['username'] ?? '?'}',
+              TextStyle(color: k.sub, fontSize: 12, fontWeight: FontWeight.w700))),
           emo == 1
             ? EmojiText('${m['body'] ?? ''}', emojiSize: size)
             : Row(mainAxisSize: MainAxisSize.min, children: [
