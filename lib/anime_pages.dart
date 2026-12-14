@@ -851,8 +851,7 @@ class _WatchPageState extends State<WatchPage> {
         itemCount: widget.eps.length, itemBuilder: (_, i) => _epChip(widget.eps[i], i))),
       const SizedBox(height: 8),
       // Kolom komentar episode (gaya YouTube: di bawah daftar episode)
-      AnimeCommentsSection(slug: '${widget.anime['slug']}', ep: '${ep['number'] ?? ''}',
-        heroImage: '${ep['thumbnail'] ?? widget.anime['cover'] ?? ''}'),
+      AnimeCommentsSection(slug: '${widget.anime['slug']}', ep: '${ep['number'] ?? ''}'),
       const SizedBox(height: 24),
     ]))));
   }

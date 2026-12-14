@@ -41,8 +41,7 @@ Map<String, String> get _hdr => {'Authorization': 'Bearer $token', 'Content-Type
 class AnimeCommentsSection extends StatefulWidget {
   final String slug;
   final String ep; // nomor episode; '' = komentar halaman anime
-  final String heroImage; // key visual episode (thumbnail ?? cover) utk banner komentar
-  const AnimeCommentsSection({super.key, required this.slug, this.ep = '', this.heroImage = ''});
+  const AnimeCommentsSection({super.key, required this.slug, this.ep = ''});
   @override State<AnimeCommentsSection> createState() => _AnimeCommentsSectionState();
 }
 
@@ -77,8 +76,7 @@ class _AnimeCommentsSectionState extends State<AnimeCommentsSection> {
         Uri.parse('$apiUrl/anime/${Uri.encodeComponent(widget.slug)}/comments'),
         headers: _hdr,
         body: jsonEncode({'body': body, if (widget.ep.isNotEmpty) 'ep': widget.ep,
-          if (replyTo != null) 'parent_id': replyTo!['id'],
-          if (widget.heroImage.isNotEmpty) 'image_url': widget.heroImage}));
+          if (replyTo != null) 'parent_id': replyTo!['id']}));
       if (!mounted) return;
       if (r.statusCode == 200) {
         final m = jsonDecode(r.body);
@@ -182,14 +180,25 @@ class _AnimeCommentsSectionState extends State<AnimeCommentsSection> {
     final u = c['user'] is Map ? Map.from(c['user']) : <String, dynamic>{};
     final name = '${u['display_name'] ?? u['username'] ?? '?'}';
     final mine = '${u['id'] ?? ''}'.isNotEmpty && '${u['id']}' == myUid;
-    // Banner = key visual yang sama dengan hero episode; semua kartu berbanner.
-    final bannerUrl = '${c['image_url'] ?? ''}'.isNotEmpty ? '${c['image_url']}' : widget.heroImage;
+    // Banner = banner PROFIL pengirim (banner_url), jadi BACKGROUND penuh kartu
+    // (pola Donghive: konten menumpuk di atas background), bukan lampiran gambar.
+    // GIF tetap beranimasi (Image.network merender GIF loop otomatis).
+    final bannerUrl = '${u['banner_url'] ?? ''}';
     final hasBanner = bannerUrl.isNotEmpty && !isReply;
     return Container(
       margin: EdgeInsets.fromLTRB(isReply ? 42 : 16, 6, 16, 6),
       padding: CommentStyle.cardPad,
-      decoration: BoxDecoration(color: Colors.white.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(14)),
+      // fallback polos bila pengirim belum set banner profil
+      decoration: BoxDecoration(
+        color: hasBanner ? null : Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(14),
+        image: hasBanner ? DecorationImage(image: NetworkImage(bannerUrl), fit: BoxFit.cover) : null,
+      ),
+      // overlay gradient gelap: makin pekat ke bawah agar teks kebaca
+      foregroundDecoration: hasBanner ? BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Colors.black.withOpacity(0.35), Colors.black.withOpacity(0.8)])) : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           CircleAvatar(radius: CommentStyle.avatarR,
@@ -219,20 +228,9 @@ class _AnimeCommentsSectionState extends State<AnimeCommentsSection> {
             ]),
         ]),
         const SizedBox(height: 8),
-        // Isi komentar; kartu banner: key visual (dari sistem) di belakang teks
-        hasBanner
-          ? Container(height: CommentStyle.bannerH, width: double.infinity,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12),
-              image: DecorationImage(image: NetworkImage(bannerUrl), fit: BoxFit.cover)),
-            alignment: Alignment.bottomLeft,
-            child: Container(width: double.infinity,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(12),
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Colors.black.withOpacity(0.75)],
-                  stops: [0, CommentStyle.bannerGradientStop])),
-              padding: const EdgeInsets.all(10),
-              child: Text('${c['body']}', style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.3))))
-          : Text('${c['body']}', style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.35)),
+        // Isi komentar — di atas background/overlay kartu (bukan lampiran)
+        Text('${c['body']}', style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.35,
+          shadows: const [Shadow(blurRadius: 6, color: Colors.black54)])),
         const SizedBox(height: 6),
         Row(children: [
           _likeBtn(c),
