@@ -589,6 +589,12 @@ class _WatchPageState extends State<WatchPage> {
 
   Future<void> _goEp(int i) async {
     if (i < 0 || i >= widget.eps.length) return;
+    // Kalau lagi fullscreen, balik dulu ke portrait supaya layout normal nggak kepecah.
+    if (fs) {
+      setState(() => fs = false);
+      await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     await _saveHist();
     setState(() { curIdx = i; startPosMs = 0; });
     await _load();
@@ -658,10 +664,10 @@ class _WatchPageState extends State<WatchPage> {
     return _playerArea();
   }
 
-  Widget _playerArea() {
+  Widget _playerArea({bool full = false}) {
     final v = vc!;
     final val = v.value;
-    return AspectRatio(aspectRatio: val.aspectRatio == 0 ? 16 / 9 : val.aspectRatio, child: Stack(children: [
+    final stack = Stack(children: [
       VideoPlayer(v),
       if (val.isBuffering) const Center(child: EvelynLoader(size: 44)),
       Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _tapVideo,
@@ -722,7 +728,11 @@ class _WatchPageState extends State<WatchPage> {
               _ctrlBtn(PhosphorIconsFill.skipForward, 'Episode berikutnya', hasNext ? () => _goEp(curIdx + 1) : null, size: 24),
             ]),
           ])))),
-    ]));
+    ]);
+    // Fullscreen: video nempa seluruh layar (kayak YouTube), bukan kotak 16:9.
+    return full
+      ? SafeArea(child: Container(color: Colors.black, child: stack))
+      : AspectRatio(aspectRatio: val.aspectRatio == 0 ? 16 / 9 : val.aspectRatio, child: stack);
   }
   void _seek(int sec) {
     if (vc == null) return;
@@ -852,6 +862,13 @@ class _WatchPageState extends State<WatchPage> {
   @override
   Widget build(BuildContext c) {
     final dark = const Color(0xFF121212);
+    // Mode fullscreen: Scaffold terpisah, video nempa layar, scroll halaman hilang total.
+    if (fs && vc != null && !loading) {
+      return PopScope(canPop: false, onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _toggleFs();
+      }, child: Scaffold(backgroundColor: Colors.black, resizeToAvoidBottomInset: false,
+        body: Center(child: SizedBox.expand(child: _playerArea(full: true)))));
+    }
     // Loading/gagal hanya di kotak player (Tugas 1); judul, episode & back tetap tampil.
     return Scaffold(backgroundColor: dark, body: SafeArea(child: RefreshIndicator(onRefresh: _load, child: ListView(children: [
       // Transisi ganti episode: player fade/slide (murni visual)
