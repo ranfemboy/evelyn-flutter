@@ -308,6 +308,12 @@ if not os.path.exists(sw):
 # ---------- manifest: daftarkan receiver widget ----------
 mp = 'android/app/src/main/AndroidManifest.xml'
 s = open(mp).read()
+# Widget men-start MainActivity lewat PendingIntent; singleTop biar gak numpuk instance.
+if 'launchMode="singleTop"' not in s and 'android:name=".MainActivity"' in s:
+    s = s.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:launchMode="singleTop"', 1)
+    open(mp, 'w').write(s)
+    print('manifest: MainActivity singleTop')
+
 if 'MusicWidgetProvider' not in s:
     rec = '''<receiver android:name="id.my.ran.evelyn.MusicWidgetProvider" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
