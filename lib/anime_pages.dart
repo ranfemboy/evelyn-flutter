@@ -861,6 +861,15 @@ class _WatchPageState extends State<WatchPage> {
         const SizedBox(height: 4),
         Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
       ]))));
+  // Satu-satunya penentu ukuran player non-fullscreen: desktop (>=1024px) 75% lebar
+  // konten rata tengah, tablet/mobile full width. Rasio 16:9 ditangani _playerBox.
+  // Fullscreen tidak lewat sini (Scaffold terpisah di build).
+  Widget _playerSection() => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1400),
+    child: LayoutBuilder(builder: (ctx, box) {
+      final w = box.maxWidth;
+      return SizedBox(width: w >= 1024 ? w * 0.75 : w, child: _playerBox());
+    })));
+
   @override
   Widget build(BuildContext c) {
     final dark = const Color(0xFF121212);
@@ -878,7 +887,8 @@ class _WatchPageState extends State<WatchPage> {
         transitionBuilder: (child, anim) => FadeTransition(opacity: anim,
           child: SlideTransition(position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(anim),
             child: child)),
-        child: KeyedSubtree(key: ValueKey('${widget.anime['slug']}_${ep['slug'] ?? ep['number']}'), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1200), child: _playerBox())))),
+        child: KeyedSubtree(key: ValueKey('${widget.anime['slug']}_${ep['slug'] ?? ep['number']}'),
+          child: _playerSection())),
       // judul + info episode (gaya YouTube)
       Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${widget.anime['title'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.2)),
