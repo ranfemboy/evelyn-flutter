@@ -305,6 +305,30 @@ ss = '''<resources>
 if not os.path.exists(sw):
     open(sw, 'w').write(ss); print('tulis', sw)
 
+# ---------- build.gradle(.kts): core library desugaring (flutter_local_notifications) ----------
+for gp in ('android/app/build.gradle.kts', 'android/app/build.gradle'):
+    if not os.path.exists(gp):
+        continue
+    s = open(gp).read()
+    if 'coreLibraryDesugaring' in s:
+        continue
+    if gp.endswith('.kts'):
+        if 'compileOptions {' in s:
+            s = s.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
+        if 'dependencies {' in s:
+            s = s.replace('dependencies {', 'dependencies {\n        coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")', 1)
+        else:
+            s += '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+    else:
+        if 'compileOptions {' in s:
+            s = s.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
+        if 'dependencies {' in s:
+            s = s.replace('dependencies {', 'dependencies {\n        coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"', 1)
+        else:
+            s += '\n\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
+    open(gp, 'w').write(s)
+    print(gp, ': desugaring diaktifkan')
+
 # ---------- manifest: daftarkan receiver widget ----------
 mp = 'android/app/src/main/AndroidManifest.xml'
 s = open(mp).read()
