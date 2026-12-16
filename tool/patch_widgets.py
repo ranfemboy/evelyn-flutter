@@ -282,7 +282,7 @@ w('android/app/src/main/res/xml/music_widget_info.xml', '''<?xml version="1.0" e
   android:minWidth="250dp" android:minHeight="110dp"
   android:targetCellWidth="4" android:targetCellHeight="2"
   android:maxResizeHeight="220dp" android:resizeMode="horizontal|vertical"
-  android:widgetCategory="home_screen" android:updatePeriodMs="1800000"
+  android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
   android:initialLayout="@layout/music_widget"
   android:description="@string/mw_desc"/>''')
 
@@ -291,7 +291,7 @@ w('android/app/src/main/res/xml/anime_widget_info.xml', '''<?xml version="1.0" e
   android:minWidth="250dp" android:minHeight="110dp"
   android:targetCellWidth="4" android:targetCellHeight="2"
   android:resizeMode="horizontal|vertical"
-  android:widgetCategory="home_screen" android:updatePeriodMs="1800000"
+  android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
   android:initialLayout="@layout/anime_widget"
   android:description="@string/aw_desc"/>''')
 
