@@ -23,6 +23,7 @@ import 'island.dart';
 import 'chat_page.dart';
 import 'settings.dart';
 import 'theme.dart';
+import 'announce.dart';
 import 'l10n.dart';
 import 'deeplink.dart';
 import 'social_page.dart';
@@ -910,6 +911,8 @@ class _H extends State<HomePage> {
       IconButton(icon: const Icon(PhosphorIconsRegular.users), onPressed: () => openPage(c, 'Teman', const SocialPage())),
       IconButton(icon: const Icon(PhosphorIconsRegular.queue), onPressed: () => openPage(c, c.t('queue'), const QueuePage())),
     ])),
+    // Announcement update dari GitHub — bisa ditutup dengan X, muncul lagi tiap ada update baru.
+    const AnnouncementBanner(),
     chips(c),
     streakCard(c),
     if (hist.isNotEmpty) ...[head(c.t('recent')), recent(hist.take(6).toList())],
