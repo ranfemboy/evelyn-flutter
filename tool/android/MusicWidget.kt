@@ -91,7 +91,12 @@ class MusicWidgetProvider : AppWidgetProvider() {
         views.setTextViewText(R.id.tvSubA, p.getString("mw_sub_txt", "") ?: "")
         val tf = font(ctx, p.getString("mw_font", "pacifico"))
         if (tf != null) {
-          try { views.setTextViewTypeface(R.id.tvTitleA, tf) } catch (_: Exception) {}
+          // setTextViewTypeface tidak ada di semua level API — panggil via reflection, diam kalau tak ada.
+          try {
+            RemoteViews::class.java.getMethod("setTextViewTypeface",
+              Int::class.javaPrimitiveType, Typeface::class.java)
+              .invoke(views, R.id.tvTitleA, tf)
+          } catch (_: Exception) {}
         }
         views.setTextViewText(R.id.tvSongA,
           p.getString("mw_song", "")?.takeIf { it.isNotEmpty() } ?: "Belum ada musik")
@@ -117,7 +122,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
             pt.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), a, b, Shader.TileMode.CLAMP)
             cv.drawRect(0f, 0f, w.toFloat(), h.toFloat(), pt)
             views.setImageViewBitmap(R.id.imgBg, bmp)
-            views.setTextColor(R.id.tvTitleA, 0xFFFFFFFF.toInt())
+            views.setInt(R.id.tvTitleA, "setTextColor", 0xFFFFFFFF.toInt())
           }
           else -> {
             val col = p.getInt("mw_bg_color", 0xFFF7F7F8.toInt())
@@ -128,16 +133,16 @@ class MusicWidgetProvider : AppWidgetProvider() {
             cv.drawRect(0f, 0f, w.toFloat(), h.toFloat(), pt)
             views.setImageViewBitmap(R.id.imgBg, bmp)
             val dark = ((col shr 16 and 0xFF) * 299 + ((col shr 8) and 0xFF) * 587 + (col and 0xFF) * 114) / 1000 < 128
-            views.setTextColor(R.id.tvTitleA, if (dark) 0xFFFFFFFF.toInt() else 0xFF17171A.toInt())
+            views.setInt(R.id.tvTitleA, "setTextColor", if (dark) 0xFFFFFFFF.toInt() else 0xFF17171A.toInt())
           }
         }
         views.setProgressBar(R.id.barProgressA, 1000,
-          p.getInt("mw_pos", 0), p.getInt("mw_dur", 1).coerceAtLeast(1))
+          p.getInt("mw_pos", 0).coerceIn(0, 1000), false)
       } else {
         views.setTextViewText(R.id.tvTitle, p.getString("mw_title", "") ?: "")
         views.setTextViewText(R.id.tvArtist, p.getString("mw_artist", "") ?: "")
         views.setProgressBar(R.id.barProgress, 1000,
-          p.getInt("mw_pos", 0), p.getInt("mw_dur", 1).coerceAtLeast(1))
+          p.getInt("mw_pos", 0).coerceIn(0, 1000), false)
         views.setImageViewResource(R.id.imgCover, R.drawable.w_cover_bg)
       }
       // tombol: play/pause + next/prev
