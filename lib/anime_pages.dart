@@ -1045,13 +1045,17 @@ class _ExplorePageState extends State<ExplorePage> {
         fontSize: 12.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600))));
   }
 
-  Widget _gridCard(Map x, bool isAnime) {
+  Widget _gridCard(Map x, bool isAnime, double tileW) {
     final k = EvelynColors.of(context);
     return GestureDetector(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
         isAnime ? AnimeDetailPage(slug: '${x['slug']}') : MangaDetailPage(slug: '${x['slug']}'))),
-      child: Glass(radius: 14, pad: const EdgeInsets.all(8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(10), child: coverBox(x['cover'], 160))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Stack(children: [
+          posterBox(x['cover'], tileW, radius: 10),
+          if (isAnime && '${x['status']}' != '') Positioned(left: 6, top: 6, child: uiBadge('${x['status']}')),
+          if (!isAnime && x['latestChapter'] != null) Positioned(left: 6, top: 6, child: uiBadge('Ch. ${x['latestChapter']}')),
+        ]),
         const SizedBox(height: 8),
         Text('${x['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis,
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: k.fg, height: 1.25)),
@@ -1063,7 +1067,7 @@ class _ExplorePageState extends State<ExplorePage> {
           if (!isAnime && x['latestChapter'] != null) 'Ch. ${x['latestChapter']}',
         ].join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: k.sub, fontSize: 11.5)),
-      ])));
+      ]));
   }
 
   @override
@@ -1116,11 +1120,14 @@ class _ExplorePageState extends State<ExplorePage> {
               ]))
             : GridView.builder(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cross,
-                  childAspectRatio: 0.62, crossAxisSpacing: 12, mainAxisSpacing: 12),
+                  childAspectRatio: 0.58, crossAxisSpacing: 12, mainAxisSpacing: 12),
                 itemCount: animeRes.length + mangaRes.length,
-                itemBuilder: (_, i) => i < animeRes.length
-                  ? _gridCard(Map.from(animeRes[i]), true)
-                  : _gridCard(Map.from(mangaRes[i - animeRes.length]), false))),
+                itemBuilder: (_, i) {
+                  final tileW = (MediaQuery.of(c).size.width - 32 - (cross - 1) * 12) / cross;
+                  return i < animeRes.length
+                    ? _gridCard(Map.from(animeRes[i]), true, tileW)
+                    : _gridCard(Map.from(mangaRes[i - animeRes.length]), false, tileW);
+                })),
       ])),
     ]));
   }
