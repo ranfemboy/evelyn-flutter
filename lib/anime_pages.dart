@@ -490,7 +490,7 @@ class _WatchPageState extends State<WatchPage> {
   VideoPlayerController? vc;
   List srcs = [];
   int srcIdx = 0;
-  bool loading = true, showCtrl = false, fs = false;
+  bool loading = true, showCtrl = false, fs = false, synopsisOpen = false;
   int curIdx = 0;
   String _err = '';
   Timer? hideT;
@@ -668,7 +668,9 @@ class _WatchPageState extends State<WatchPage> {
     final v = vc!;
     final val = v.value;
     final stack = Stack(children: [
-      VideoPlayer(v),
+      // Video di-fit di dalam kotak 16:9 hitam — rasio asli dipertahankan, tanpa crop/stretch.
+      Container(color: Colors.black, child: Center(child: AspectRatio(
+        aspectRatio: val.aspectRatio == 0 ? 16 / 9 : val.aspectRatio, child: VideoPlayer(v)))),
       if (val.isBuffering) const Center(child: EvelynLoader(size: 44)),
       Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _tapVideo,
         onDoubleTapDown: (d) {
@@ -676,7 +678,7 @@ class _WatchPageState extends State<WatchPage> {
           if (d.localPosition.dx < w * 0.35) _seek(-10);
           else if (d.localPosition.dx > w * 0.65) _seek(10);
         })),
-      AnimatedOpacity(opacity: showCtrl ? 1 : 0, duration: const Duration(milliseconds: 200),
+      Positioned.fill(child: AnimatedOpacity(opacity: showCtrl ? 1 : 0, duration: const Duration(milliseconds: 200),
         child: IgnorePointer(ignoring: !showCtrl, child: Container(decoration: const BoxDecoration(
           gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
             colors: [Colors.black54, Colors.transparent, Colors.transparent, Colors.black87])),
@@ -727,12 +729,12 @@ class _WatchPageState extends State<WatchPage> {
               const Spacer(),
               _ctrlBtn(PhosphorIconsFill.skipForward, 'Episode berikutnya', hasNext ? () => _goEp(curIdx + 1) : null, size: 24),
             ]),
-          ])))),
+          ]))))),
     ]);
     // Fullscreen: video nempa seluruh layar (kayak YouTube), bukan kotak 16:9.
     return full
-      ? SafeArea(child: Container(color: Colors.black, child: stack))
-      : AspectRatio(aspectRatio: val.aspectRatio == 0 ? 16 / 9 : val.aspectRatio, child: stack);
+      ? SafeArea(child: stack)
+      : AspectRatio(aspectRatio: 16 / 9, child: stack);
   }
   void _seek(int sec) {
     if (vc == null) return;
@@ -877,13 +879,28 @@ class _WatchPageState extends State<WatchPage> {
           child: SlideTransition(position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(anim),
             child: child)),
         child: KeyedSubtree(key: ValueKey('${widget.anime['slug']}_${ep['slug'] ?? ep['number']}'), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1200), child: _playerBox())))),
-      // judul + info episode
+      // judul + info episode (gaya YouTube)
       Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${widget.anime['title'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+        Text('${widget.anime['title'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.2)),
         const SizedBox(height: 4),
-        Text('Episode ${ep['number'] ?? ''}${'${ep['title'] ?? ''}'.isNotEmpty && '${ep['title']}' != 'Episode ${ep['number']}' ? ' • ${ep['title']}' : ''}',
-          style: const TextStyle(color: Colors.white60, fontSize: 13)),
-        const SizedBox(height: 10),
+        GestureDetector(onTap: () => setState(() => synopsisOpen = !synopsisOpen), child: Text(
+          [if ('${ep['title'] ?? ''}'.isNotEmpty && '${ep['title']}' != 'Episode ${ep['number']}') '${ep['title']}',
+            'Episode ${ep['number'] ?? ''}',
+            if ('${widget.anime['year']}' != '') '${widget.anime['year']}',
+            if ('${widget.anime['status']}' != '') '${widget.anime['status']}']
+          .join(' • '), style: const TextStyle(color: Colors.white54, fontSize: 13))),
+        if ('${widget.anime['synopsis'] ?? ''}'.isNotEmpty) ...[
+          AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter,
+            child: Padding(padding: const EdgeInsets.only(top: 8), child: Text(
+              '${widget.anime['synopsis']}', maxLines: synopsisOpen ? null : 2,
+              overflow: synopsisOpen ? null : TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white38, fontSize: 12.5, height: 1.4)))),
+          GestureDetector(onTap: () => setState(() => synopsisOpen = !synopsisOpen),
+            child: Padding(padding: const EdgeInsets.only(top: 2, bottom: 8), child: Text(
+              synopsisOpen ? 'Sembunyikan' : 'Selengkapnya',
+              style: TextStyle(color: Colors.white60, fontSize: 12, fontWeight: FontWeight.w700)))),
+        ] else const SizedBox(height: 10),
+        const SizedBox(height: 2),
         _actionRow(dark),
         const SizedBox(height: 10),
         Row(children: [
