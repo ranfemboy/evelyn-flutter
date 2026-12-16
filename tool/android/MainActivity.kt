@@ -9,16 +9,23 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
     private var linkCh: MethodChannel? = null
-    private var pending: String? = null
+    private var pendingLink: String? = null
+    private var pendingCmd: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        pending = intent?.data?.toString()
+        pendingLink = intent?.data?.toString()
+        pendingCmd = intent?.getStringExtra("widget_cmd")
         val lc = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "evelyn/link")
         linkCh = lc
         lc.setMethodCallHandler { call, result ->
-            if (call.method == "initial") { result.success(pending); pending = null }
-            else result.notImplemented()
+            when (call.method) {
+                "initial" -> {
+                    result.success(mapOf("link" to pendingLink, "cmd" to pendingCmd))
+                    pendingLink = null; pendingCmd = null
+                }
+                else -> result.notImplemented()
+            }
         }
         val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "evelyn/island")
         Island.channel = ch
@@ -51,7 +58,14 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         val u = intent.data?.toString()
-        if (u != null) linkCh?.invokeMethod("link", u)
+        if (u != null) {
+            // Widget anime mengirim URI evelyn://anime/... — Dart DeepLink yang membuka halamannya.
+            linkCh?.invokeMethod("link", u)
+        }
+        intent.getStringExtra("widget_cmd")?.let { cmd ->
+            linkCh?.invokeMethod("widget", cmd)
+        }
     }
 }

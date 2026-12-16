@@ -26,6 +26,7 @@ import 'theme.dart';
 import 'announce.dart';
 import 'l10n.dart';
 import 'deeplink.dart';
+import 'home_widgets.dart';
 import 'social_page.dart';
 import 'streak.dart';
 import 'anime_pages.dart';
@@ -264,6 +265,7 @@ Future<void> main() async {
   await ThemePrefs.load();
   await Lang.load();
   DeepLink.init();
+  if (Platform.isAndroid) initHomeWidgets();
   runApp(AnimatedBuilder(animation: Listenable.merge([ThemeCtl.mode, Lang.code]),
     builder: (_, __) => MaterialApp(
       debugShowCheckedModeBanner: false,

@@ -16,6 +16,9 @@ dependencies:
   just_audio_background: ^0.0.1-beta.13
   palette_generator: ^0.3.3+4
   image_picker: ^1.1.2
+  home_widget: ^0.7.0
+  flutter_local_notifications: ^17.2.3
+  permission_handler: ^11.3.1
   path_provider: ^2.1.4
   share_plus: ^10.1.4
   google_sign_in: ^6.2.2
@@ -36,12 +39,26 @@ dependencies:
   socket_io_client: ^3.1.6
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Pacifico
+      fonts:
+        - asset: assets/fonts/Pacifico-Regular.ttf
+    - family: Lobster
+      fonts:
+        - asset: assets/fonts/Lobster-Regular.ttf
+    - family: PlayfairDisplay
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay.ttf
+    - family: RobotoWidget
+      fonts:
+        - asset: assets/fonts/Roboto.ttf
   assets:
     - assets/logo.png
     - assets/google_g.png
     - assets/github_mark.png
     - assets/evelyn_card_base.png
     - assets/emoji/
+    - assets/fonts/
 
 dev_dependencies:
   flutter_test:

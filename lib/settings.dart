@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'dart:io' show Platform;
 import 'qr_scan_page.dart';
+import 'widget_settings.dart';
 import 'discord_rpc.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -227,6 +228,12 @@ class _ST extends State<SettingsPage> {
           trailing: Switch(value: islandOn, onChanged: (_) => toggleIsland())),
       ]),
       if (Platform.isAndroid) ...[
+        section(c, 'Widget & Notifikasi'),
+        group(c, [
+          row(c, PhosphorIconsRegular.appWindow, 'Widget Home Screen',
+            onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const WidgetSettingsPage())),
+            trailing: Icon(PhosphorIconsRegular.caretRight, color: sub)),
+        ]),
         section(c, 'QR Login'),
         group(c, [
           row(c, PhosphorIconsRegular.qrCode, 'Scan QR Login (Windows)', onTap: () async {

@@ -29,6 +29,7 @@ jobs:
       - run: python3 tool/patch_kotlin.py
       - run: python3 tool/patch_manifest.py
       - run: python3 tool/patch_links.py
+      - run: python3 tool/patch_widgets.py
       - name: Siapkan keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
