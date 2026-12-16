@@ -36,21 +36,31 @@ Widget posterBox(String? url, double width, {double radius = 12}) => ClipRRect(
     : Container(width: width, height: width * 1.5, color: Colors.white.withOpacity(0.06),
         child: Icon(PhosphorIconsRegular.video, color: Colors.white24, size: width / 3)));
 
+/// Badge standar EVELYN (ala bstation): chip kecil uppercase di atas thumbnail.
+Widget uiBadge(String text, {EdgeInsets pad = const EdgeInsets.symmetric(horizontal: 7, vertical: 3)}) =>
+  Container(padding: pad, decoration: BoxDecoration(
+    color: Colors.black.withOpacity(0.72), borderRadius: BorderRadius.circular(4)),
+    child: Text(text.toUpperCase(), style: const TextStyle(
+      color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.4)));
+
 TextStyle _subtle(BuildContext c) => TextStyle(color: EvelynColors.of(c).sub, fontSize: 13);
 
 Widget animeCard(Map a, BuildContext c, {VoidCallback? onTap}) => _Hover(
   child: GestureDetector(
     onTap: onTap,
-    child: SizedBox(width: 150, child: Glass(radius: 18, pad: const EdgeInsets.all(8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        coverBox(a['cover'], 134),
-        const SizedBox(height: 8),
-        Text('${a['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-        Text([a['type'], a['year']].where((s) => '$s'.isNotEmpty).join(' • '),
-          maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 12)),
-      ])))));
+    child: SizedBox(width: 134, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Stack(children: [
+        posterBox(a['cover'], 134, radius: 8),
+        if ('${a['type']}' != '' || '${a['year']}' != '')
+          Positioned(left: 6, top: 6, child: uiBadge('${a['type']}')),
+      ]),
+      const SizedBox(height: 8),
+      Text('${a['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+      Text([a['year'], a['status']].where((s) => '$s'.isNotEmpty).join(' • '),
+        maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 12)),
+    ]))));
 
 class _Hover extends StatefulWidget {
   final Widget child;
@@ -70,22 +80,25 @@ class _HoverState extends State<_Hover> {
 
 Widget mangaCard(Map m, BuildContext c, {VoidCallback? onTap}) => GestureDetector(
   onTap: onTap,
-  child: SizedBox(width: 150, child: Glass(radius: 18, pad: const EdgeInsets.all(8),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      coverBox(m['cover'], 134),
-      const SizedBox(height: 8),
-      Text('${m['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+  child: SizedBox(width: 134, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Stack(children: [
+      posterBox(m['cover'], 134, radius: 8),
       if (m['latestChapter'] != null)
-        Text('Ch. ${m['latestChapter']}', maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 12)),
-    ]))));
+        Positioned(left: 6, top: 6, child: uiBadge('Ch. ${m['latestChapter']}')),
+    ]),
+    const SizedBox(height: 8),
+    Text('${m['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+    Text([m['type'], m['status']].where((s) => '$s'.isNotEmpty).join(' • '),
+      maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: EvelynColors.of(c).sub, fontSize: 12)),
+  ])));
 
 Widget carousel(String t, List items, Widget Function(Map) card) => Column(
   crossAxisAlignment: CrossAxisAlignment.start, children: [
     Padding(padding: const EdgeInsets.only(top: 24, bottom: 10),
       child: Text(t, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-    SizedBox(height: 214, child: ListView.separated(scrollDirection: Axis.horizontal,
+    SizedBox(height: 262, child: ListView.separated(scrollDirection: Axis.horizontal,
       itemCount: items.length,
       separatorBuilder: (_, __) => const SizedBox(width: 12),
       itemBuilder: (_, i) => card(Map.from(items[i])))),
@@ -250,7 +263,7 @@ Widget _section(BuildContext c, String t, List<Widget> cards) => Column(
   crossAxisAlignment: CrossAxisAlignment.start, children: [
     Padding(padding: const EdgeInsets.only(top: 24, bottom: 10),
       child: Text(t, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-    SizedBox(height: 218, child: ListView.separated(scrollDirection: Axis.horizontal,
+    SizedBox(height: 266, child: ListView.separated(scrollDirection: Axis.horizontal,
       itemCount: cards.length,
       separatorBuilder: (_, __) => const SizedBox(width: 12),
       itemBuilder: (_, i) => cards[i])),
@@ -395,10 +408,7 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
               ])),
               Positioned(left: 16, right: 16, bottom: 14, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if ('${a?['status']}' != '')
-                  Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(color: Colors.white.withOpacity(0.15), borderRadius: BorderRadius.circular(99)),
-                    child: Text('${a?['status']}'.toUpperCase(),
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1))),
+                  uiBadge('${a?['status']}', pad: const EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
                 const SizedBox(height: 8),
                 Text('${a?['title'] ?? ''}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, height: 1.15)),
                 const SizedBox(height: 4),
