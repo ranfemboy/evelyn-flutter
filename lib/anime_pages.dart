@@ -15,6 +15,7 @@ import 'playlists.dart' show coverBox;
 import 'anime_api.dart';
 import 'discord_rpc.dart';
 import 'watch_history.dart' show saveWatchHist, watchHistForHome, removeWatchHist, loadWatchHist;
+import 'home_widgets.dart' show AnimeWidgetSync;
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 String fmtDur(Duration d) {
@@ -533,6 +534,7 @@ class _WatchPageState extends State<WatchPage> {
       'posMs': pos, 'durMs': v.duration.inMilliseconds,
     });
     lastSaveMs = DateTime.now().millisecondsSinceEpoch;
+    unawaited(AnimeWidgetSync.push());
   }
 
   Future<void> _load() async {
