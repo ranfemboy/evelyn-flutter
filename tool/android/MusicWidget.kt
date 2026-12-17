@@ -92,20 +92,68 @@ class MusicWidgetProvider : AppWidgetProvider() {
     val aesthetic = p.getString("mw_theme", "minimal") == "aesthetic"
     for (id in ids) {
       try {
-        updateOne(ctx, mgr, id, p, aesthetic)
+        updateOne(ctx, mgr, id, p, aesthetic, mgr.getAppWidgetOptions(id))
       } catch (_: Exception) {
         // jangan biarkan satu kegagalan prefs/layout mematikan widget lain
       }
     }
   }
 
+  override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager,
+      id: Int, newOpts: Bundle) {
+    val p = prefs(ctx)
+    val aesthetic = p.getString("mw_theme", "minimal") == "aesthetic"
+    try {
+      updateOne(ctx, mgr, id, p, aesthetic, newOpts)
+    } catch (_: Exception) {}
+  }
+
   private fun updateOne(ctx: Context, mgr: AppWidgetManager, id: Int,
-                        p: android.content.SharedPreferences, aesthetic: Boolean) {
-      val opts: Bundle = mgr.getAppWidgetOptions(id)
-      val w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320).coerceAtLeast(120)
+                        p: android.content.SharedPreferences, aesthetic: Boolean,
+                        opts: Bundle) {
+      // lebar dp (min dari max/min yang diberi launcher) -> pilih layout responsive
+      val wMax = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320)
+      val wMin = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320)
+      val w = listOf(wMax, wMin).filter { it > 0 }.minOrNull() ?: wMax
       val h = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 160).coerceAtLeast(110)
-      val views = if (aesthetic) RemoteViews(ctx.packageName, R.layout.music_widget_aesthetic)
-                  else RemoteViews(ctx.packageName, R.layout.music_widget)
+      val small = w in 1..149
+      val views = when {
+        small -> RemoteViews(ctx.packageName, R.layout.music_widget_small)
+        aesthetic -> RemoteViews(ctx.packageName, R.layout.music_widget_aesthetic)
+        w < 260 -> RemoteViews(ctx.packageName, R.layout.music_widget)
+        else -> RemoteViews(ctx.packageName, R.layout.music_widget_large)
+      }
+      if (small) {
+        if (aesthetic) {
+          val ga = i(p, "mw_grad_a", 0xFF21A366.toInt())
+          val gb = i(p, "mw_grad_b", 0xFF0B0B0D.toInt())
+          val col = if (p.getString("mw_bg_mode", "solid") == "gradient") null
+                    else i(p, "mw_bg_color", 0xFFF7F7F8.toInt())
+          val bmp = Bitmap.createBitmap(w.coerceAtLeast(120), h,
+            Bitmap.Config.ARGB_8888)
+          val cv = Canvas(bmp)
+          val pt = Paint()
+          if (col != null) { pt.color = col; cv.drawRect(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat(), pt) }
+          else { pt.shader = LinearGradient(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat(), ga, gb, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat(), pt) }
+          views.setImageViewBitmap(R.id.imgBgS, bmp)
+        } else {
+          views.setViewVisibility(R.id.imgBgS, View.GONE)
+        }
+        views.setImageViewResource(R.id.imgCover, R.drawable.w_ic_image)
+        views.setProgressBar(R.id.barProgress, 1000,
+          i(p, "mw_pos", 0).coerceIn(0, 1000), false)
+        views.setImageViewResource(R.id.btnPlay,
+          if (b(p, "mw_playing", false)) R.drawable.w_pause else R.drawable.w_play)
+        views.setOnClickPendingIntent(R.id.btnPlay, cmdPi(ctx, "toggle", 1))
+        mgr.updateAppWidget(id, views)
+        fetchCoverAsync(ctx, mgr, id, views, p, false)
+        return
+      }
+      // medium/large: strip Aesthetic hanya tampil di ukuran besar
+      if (aesthetic) {
+        views.setViewVisibility(R.id.stripRow,
+          if (w >= 280) View.VISIBLE else View.GONE)
+      }
       // ---- teks & state real ----
       if (aesthetic) {
         views.setTextViewText(R.id.tvTitleA, p.getString("mw_title_txt", "stay tune") ?: "stay tune")
@@ -164,7 +212,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
         views.setTextViewText(R.id.tvArtist, p.getString("mw_artist", "") ?: "")
         views.setProgressBar(R.id.barProgress, 1000,
           i(p, "mw_pos", 0).coerceIn(0, 1000), false)
-        views.setImageViewResource(R.id.imgCover, R.drawable.w_cover_bg)
+        views.setImageViewResource(R.id.imgCover, R.drawable.w_ic_image)
       }
       // tombol: play/pause + next/prev
       val playing = b(p, "mw_playing", false)
@@ -175,20 +223,30 @@ class MusicWidgetProvider : AppWidgetProvider() {
       views.setOnClickPendingIntent(if (aesthetic) R.id.btnPrev else R.id.btnPrev, cmdPi(ctx, "prev", 3))
       mgr.updateAppWidget(id, views)
       // album art async (URL) / file lokal — update parsial setelah bitmap siap
+      fetchCoverAsync(ctx, mgr, id, views, p, aesthetic)
+  }
+
+  private fun fetchCoverAsync(ctx: Context, mgr: AppWidgetManager, id: Int,
+                              views: RemoteViews, p: android.content.SharedPreferences,
+                              aesthetic: Boolean) {
       val cover = if (!aesthetic && b(p, "mw_auto_cover", true)) p.getString("mw_cover", null)
                   else p.getString("mw_cover_override", null)
-      if (cover != null && cover.isNotEmpty()) {
-        val res = goAsync()
-        Thread {
-          try {
-            val bmp = if (cover.startsWith("http")) fetchBitmap(cover) else decode(cover)
-            if (bmp != null) {
-              if (!aesthetic) views.setImageViewBitmap(R.id.imgCover, bmp)
-              mgr.updateAppWidget(id, views)
-            }
-          } finally { res.finish() }
-        }.start()
+      if (cover == null || cover.isEmpty()) {
+        // placeholder halus: ikon gambar outline di kotak translucent
+        if (!aesthetic) views.setImageViewResource(R.id.imgCover, R.drawable.w_ic_image)
+        mgr.updateAppWidget(id, views)
+        return
       }
+      val res = goAsync()
+      Thread {
+        try {
+          val bmp = if (cover.startsWith("http")) fetchBitmap(cover) else decode(cover)
+          if (bmp != null) {
+            if (!aesthetic) views.setImageViewBitmap(R.id.imgCover, bmp)
+            mgr.updateAppWidget(id, views)
+          }
+        } finally { res.finish() }
+      }.start()
   }
 
   override fun onReceive(ctx: Context, intent: Intent) {

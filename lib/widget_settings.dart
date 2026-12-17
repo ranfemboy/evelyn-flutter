@@ -1,6 +1,7 @@
 // Settings widget home screen Android: musik (Minimal/Aesthetic) + anime + notifikasi.
 // Semua preferensi persisten & langsung diterapkan ke widget (tanpa reinstall).
 import 'package:flutter/material.dart';
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'dart:io' show File;
@@ -129,32 +130,116 @@ class _WS extends State<WidgetSettingsPage> {
     });
   }
 
+  /// Dialog warna modern: color wheel HSV + preset + HEX + live preview.
   Future<Color> _pickColor(String title, Color init) async {
-    final ctrl = TextEditingController(text: init.value.toRadixString(16).toUpperCase().padLeft(8, '0'));
-    final res = await showDialog<Color>(context: context, builder: (d) => AlertDialog(
-      backgroundColor: EvelynColors.of(d).bg, title: Text(title),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        Wrap(spacing: 8, children: [
-          for (final c in [const Color(0xFFF7F7F8), const Color(0xFF17171A), const Color(0xFF21A366),
-            const Color(0xFF7B2FBF), const Color(0xFFFF7A29), const Color(0xFF1F4EDE), const Color(0xFFD42A2A)])
-            GestureDetector(onTap: () { ctrl.text = c.value.toRadixString(16).toUpperCase().padLeft(8, '0'); },
-              child: Container(width: 34, height: 34, decoration: BoxDecoration(color: c, shape: BoxShape.circle,
-                border: Border.all(color: Colors.white30)))),
-        ]),
-        const SizedBox(height: 10),
-        TextField(controller: ctrl, decoration: const InputDecoration(
-          labelText: 'HEX (RRGGBB / AARRGGBB)', hintText: 'FF17171A'),
-        ),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Batal')),
-        FilledButton(onPressed: () {
-          final s = ctrl.text.trim().replaceAll('#', '');
-          final v = int.tryParse(s.length == 6 ? 'FF$s' : s, radix: 16);
-          if (v != null) Navigator.pop(d, Color(v));
-        }, child: const Text('OK')),
-      ]));
+    final res = await showDialog<Color>(context: context, builder: (d) {
+      Color col = init;
+      final ctrl = TextEditingController(text: init.value.toRadixString(16).toUpperCase().padLeft(8, '0'));
+      return StatefulBuilder(builder: (d, ss) => AlertDialog(
+        backgroundColor: EvelynColors.of(d).bg, title: Text(title),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ColorPicker(
+            pickerColor: col,
+            onColorChanged: (c) { ss(() { col = c; ctrl.text = c.value.toRadixString(16).toUpperCase().padLeft(8, '0'); }); },
+            enableAlpha: true, pickerAreaHeightPercent: 0.7,
+            displayThumbColor: true, portraitOnly: true,
+            pickerAreaBorderRadius: BorderRadius.circular(16)),
+          const SizedBox(height: 10),
+          // live preview: lingkaran warna terpilih di atas strip gradient saat ini
+          Row(children: [
+            Container(width: 40, height: 40, decoration: BoxDecoration(
+              color: col, shape: BoxShape.circle,
+              border: Border.all(color: Colors.white38, width: 2))),
+            const SizedBox(width: 10),
+            Expanded(child: Container(height: 18, decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(9),
+              gradient: LinearGradient(colors: [gradA, gradB])))),
+          ]),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, children: [
+            for (final c in [const Color(0xFFF7F7F8), const Color(0xFF17171A), const Color(0xFF21A366),
+              const Color(0xFF7B2FBF), const Color(0xFFFF7A29), const Color(0xFF1F4EDE), const Color(0xFFD42A2A)])
+              GestureDetector(onTap: () { ss(() { col = c; ctrl.text = c.value.toRadixString(16).toUpperCase().padLeft(8, '0'); }); },
+                child: Container(width: 34, height: 34, decoration: BoxDecoration(color: c, shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white30)))),
+          ]),
+          const SizedBox(height: 10),
+          TextField(controller: ctrl, decoration: const InputDecoration(
+            labelText: 'HEX (opsional — RRGGBB / AARRGGBB)', hintText: 'FF17171A'),
+            onChanged: (v) {
+              final s = v.trim().replaceAll('#', '');
+              final val = int.tryParse(s.length == 6 ? 'FF$s' : s, radix: 16);
+              if (val != null) ss(() => col = Color(val));
+            }),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(d, col), child: const Text('OK')),
+        ]));
+      });
     return res ?? init;
+  }
+
+  /// Pilih warna awal & akhir gradient dalam SATU dialog (side-by-side mode)
+  /// dengan live preview gradient gabungan.
+  Future<void> _pickGradient() async {
+    final res = await showDialog<(Color, Color)>(context: context, builder: (d) {
+      Color a = gradA, b = gradB;
+      int active = 0; // 0 = awal, 1 = akhir
+      final ctrl = TextEditingController(text: a.value.toRadixString(16).toUpperCase().padLeft(8, '0'));
+      return StatefulBuilder(builder: (d, ss) => AlertDialog(
+        backgroundColor: EvelynColors.of(d).bg,
+        title: const Text('Warna gradient'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // live preview gradient gabungan
+          Container(height: 34, decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            gradient: LinearGradient(colors: [a, b]))),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: GestureDetector(onTap: () { ss(() { active = 0; ctrl.text = a.value.toRadixString(16).toUpperCase().padLeft(8, '0'); }); },
+              child: Container(height: 44, decoration: BoxDecoration(
+                color: a, borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: active == 0 ? EvelynColors.of(d).fg : Colors.white24, width: 2))),
+              )),
+            const SizedBox(width: 8),
+            Expanded(child: GestureDetector(onTap: () { ss(() { active = 1; ctrl.text = b.value.toRadixString(16).toUpperCase().padLeft(8, '0'); }); },
+              child: Container(height: 44, decoration: BoxDecoration(
+                color: b, borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: active == 1 ? EvelynColors.of(d).fg : Colors.white24, width: 2))),
+              )),
+          ]),
+          const SizedBox(height: 6),
+          Text(active == 0 ? 'Pilih warna AWAL' : 'Pilih warna AKHIR',
+            style: TextStyle(fontSize: 12, color: EvelynColors.of(d).sub)),
+          const SizedBox(height: 6),
+          ColorPicker(
+            pickerColor: active == 0 ? a : b,
+            onColorChanged: (c) { ss(() {
+              if (active == 0) { a = c; } else { b = c; }
+              ctrl.text = c.value.toRadixString(16).toUpperCase().padLeft(8, '0');
+            }); },
+            enableAlpha: true, pickerAreaHeightPercent: 0.6,
+            displayThumbColor: true, portraitOnly: true,
+            pickerAreaBorderRadius: BorderRadius.circular(16)),
+          const SizedBox(height: 10),
+          TextField(controller: ctrl, decoration: const InputDecoration(
+            labelText: 'HEX (opsional)', hintText: 'FF17171A'),
+            onChanged: (v) {
+              final s = v.trim().replaceAll('#', '');
+              final val = int.tryParse(s.length == 6 ? 'FF$s' : s, radix: 16);
+              if (val != null) ss(() { if (active == 0) a = Color(val); else b = Color(val); });
+            }),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(d, (a, b)), child: const Text('Simpan')),
+        ]));
+      });
+    if (res == null) return;
+    setState(() { gradA = res.$1; gradB = res.$2; });
+    await _save('mw_grad_a', res.$1.value.toRadixString(16));
+    await _save('mw_grad_b', res.$2.value.toRadixString(16));
   }
 
   Widget _sec(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
@@ -253,21 +338,12 @@ class _WS extends State<WidgetSettingsPage> {
                 decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: Colors.white24)))),
           if (bgMode == 'gradient') ...[
-            ListTile(contentPadding: EdgeInsets.zero, onTap: () async {
-              final col = await _pickColor('Warna awal gradient', gradA);
-              setState(() => gradA = col); _save('mw_grad_a', col.value.toRadixString(16));
-            },
-              title: Text('Warna awal gradient', style: TextStyle(fontSize: 14, color: k.fg)),
-              trailing: Container(width: 30, height: 30,
-                decoration: BoxDecoration(color: gradA, borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white24)))),
-            ListTile(contentPadding: EdgeInsets.zero, onTap: () async {
-              final col = await _pickColor('Warna akhir gradient', gradB);
-              setState(() => gradB = col); _save('mw_grad_b', col.value.toRadixString(16));
-            },
-              title: Text('Warna akhir gradient', style: TextStyle(fontSize: 14, color: k.fg)),
-              trailing: Container(width: 30, height: 30,
-                decoration: BoxDecoration(color: gradB, borderRadius: BorderRadius.circular(8),
+            ListTile(contentPadding: EdgeInsets.zero, onTap: _pickGradient,
+              title: Text('Warna gradient (awal & akhir)', style: TextStyle(fontSize: 14, color: k.fg)),
+              subtitle: Text('Pilih lewat color wheel dalam satu dialog', style: TextStyle(fontSize: 12, color: k.sub)),
+              trailing: Container(width: 56, height: 30,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(15),
+                  gradient: LinearGradient(colors: [gradA, gradB]),
                   border: Border.all(color: Colors.white24)))),
             Wrap(spacing: 8, children: [
               for (final p in _gradPresets) ActionChip(

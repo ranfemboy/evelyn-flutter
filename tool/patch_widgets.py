@@ -16,7 +16,7 @@ def w(p, s):
 w('android/app/src/main/res/drawable/w_bg_music.xml', '''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
   <solid android:color="#F7F7F8"/>
-  <corners android:radius="26dp"/>
+  <corners android:radius="32dp"/>
 </shape>''')
 
 w('android/app/src/main/res/drawable/w_bg_dark.xml', '''<?xml version="1.0" encoding="utf-8"?>
@@ -86,44 +86,139 @@ icon('w_logo', 'M12,3 A9,9 0 1,0 12,21 A9,9 0 1,0 12,3 M10,8.5 L16,12 L10,15.5 Z
 icon('w_heart', 'M12,20 L4.5,12.5 A4.2,4.2 0 0,1 12,7 A4.2,4.2 0 0,1 19.5,12.5 Z', color='#BFBFC6')
 icon('w_speaker', 'M4,9 L8,9 L13,5 L13,19 L8,15 L4,15 Z M16,9 A4,4 0 0,1 16,15', color='#8A8A90')
 
+# ---------- drawable tambahan (iOS-style polish) ----------
+w('android/app/src/main/res/drawable/w_cover_ph.xml', '''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+  <solid android:color="#2A9E9EA6"/>
+  <corners android:radius="22dp"/>
+</shape>''')
+w('android/app/src/main/res/drawable/w_btn_bg.xml', '''<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+  android:color="#3317171A">
+  <item>
+    <shape android:shape="oval">
+      <solid android:color="#00000000"/>
+    </shape>
+  </item>
+</ripple>''')
+w('android/app/src/main/res/drawable/w_ic_image.xml', '''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp" android:height="24dp"
+  android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#66FFFFFF" android:pathData="M21,19V5c0,-1.1 -0.9,-2 -2,-2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2zM8.5,13.5l2.5,3.01L14.5,12l4.5,6H5l3.5,-4.5z"/>
+</vector>''')
+
 # ---------- layout musik (Desain A minimal) ----------
 w('android/app/src/main/res/layout/music_widget.xml', '''<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent" android:layout_height="match_parent"
-  android:orientation="vertical" android:padding="14dp"
+  android:orientation="vertical" android:padding="20dp"
   android:background="@drawable/w_bg_music">
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="horizontal" android:gravity="center_vertical">
     <FrameLayout android:layout_width="64dp" android:layout_height="64dp"
-      android:background="@drawable/w_cover_bg">
+      android:background="@drawable/w_cover_ph">
       <ImageView android:id="@+id/imgCover" android:layout_width="match_parent"
-        android:layout_height="match_parent" android:scaleType="centerCrop"/>
+        android:layout_height="match_parent" android:scaleType="centerCrop"
+        android:src="@drawable/w_ic_image" android:padding="14dp"/>
     </FrameLayout>
     <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
     <ImageView android:layout_width="26dp" android:layout_height="26dp"
-      android:src="@drawable/w_eq" android:layout_marginEnd="4dp"/>
+      android:src="@drawable/w_eq" android:layout_marginEnd="4dp" android:alpha="0.55"/>
   </LinearLayout>
   <ProgressBar android:id="@+id/barProgress" style="?android:attr/progressBarStyleHorizontal"
-    android:layout_width="match_parent" android:layout_height="12dp"
-    android:layout_marginTop="12dp" android:progressDrawable="@drawable/w_progress"
+    android:layout_width="match_parent" android:layout_height="7dp"
+    android:layout_marginTop="16dp" android:progressDrawable="@drawable/w_progress"
     android:max="1000" android:progress="0"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:orientation="horizontal" android:gravity="center" android:layout_marginTop="4dp">
-    <ImageButton android:id="@+id/btnPrev" android:layout_width="46dp" android:layout_height="46dp"
-      android:src="@drawable/w_prev" android:background="@android:color/transparent"
+    android:orientation="horizontal" android:gravity="center" android:layout_marginTop="10dp">
+    <ImageButton android:id="@+id/btnPrev" android:layout_width="50dp" android:layout_height="50dp"
+      android:src="@drawable/w_prev" android:background="@drawable/w_btn_bg"
       android:scaleType="centerInside" android:contentDescription="prev"/>
-    <ImageButton android:id="@+id/btnPlay" android:layout_width="58dp" android:layout_height="58dp"
-      android:src="@drawable/w_pause" android:background="@android:color/transparent"
+    <ImageButton android:id="@+id/btnPlay" android:layout_width="62dp" android:layout_height="62dp"
+      android:src="@drawable/w_pause" android:background="@drawable/w_btn_bg"
       android:scaleType="centerInside" android:contentDescription="play"/>
-    <ImageButton android:id="@+id/btnNext" android:layout_width="46dp" android:layout_height="46dp"
-      android:src="@drawable/w_next" android:background="@android:color/transparent"
+    <ImageButton android:id="@+id/btnNext" android:layout_width="50dp" android:layout_height="50dp"
+      android:src="@drawable/w_next" android:background="@drawable/w_btn_bg"
       android:scaleType="centerInside" android:contentDescription="next"/>
   </LinearLayout>
   <TextView android:id="@+id/tvTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
     android:textColor="#17171A" android:textSize="13sp" android:textStyle="bold" android:maxLines="1"
-    android:ellipsize="end" android:layout_marginTop="4dp" android:text=""/>
+    android:ellipsize="end" android:layout_marginTop="8dp" android:text=""/>
   <TextView android:id="@+id/tvArtist" android:layout_width="match_parent" android:layout_height="wrap_content"
     android:textColor="#8A8A90" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" android:text=""/>
+</LinearLayout>''')
+
+# ---------- layout musik SMALL (cover kecil + play/pause + progress tipis) ----------
+w('android/app/src/main/res/layout/music_widget_small.xml', '''<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent" android:layout_height="match_parent"
+  android:background="@drawable/w_bg_music">
+  <ImageView android:id="@+id/imgBgS" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:scaleType="centerCrop"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:padding="10dp">
+    <FrameLayout android:layout_width="44dp" android:layout_height="44dp"
+      android:background="@drawable/w_cover_ph">
+      <ImageView android:id="@+id/imgCover" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:scaleType="centerCrop"
+        android:src="@drawable/w_ic_image" android:padding="10dp"/>
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+      android:layout_weight="1" android:orientation="vertical"
+      android:layout_marginStart="10dp">
+      <ProgressBar android:id="@+id/barProgress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="5dp"
+        android:progressDrawable="@drawable/w_progress" android:max="1000" android:progress="0"/>
+    </LinearLayout>
+    <ImageButton android:id="@+id/btnPlay" android:layout_width="44dp" android:layout_height="44dp"
+      android:src="@drawable/w_pause" android:background="@drawable/w_btn_bg"
+      android:scaleType="centerInside" android:contentDescription="play"/>
+  </LinearLayout>
+</FrameLayout>''')
+
+# ---------- layout musik LARGE (semua elemen + artist detail) ----------
+w('android/app/src/main/res/layout/music_widget_large.xml', '''<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:padding="24dp"
+  android:background="@drawable/w_bg_music">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center_vertical">
+    <FrameLayout android:layout_width="92dp" android:layout_height="92dp"
+      android:background="@drawable/w_cover_ph">
+      <ImageView android:id="@+id/imgCover" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:scaleType="centerCrop"
+        android:src="@drawable/w_ic_image" android:padding="20dp"/>
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+      android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="14dp">
+      <TextView android:id="@+id/tvTitle" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="#17171A" android:textSize="18sp"
+        android:textStyle="bold" android:maxLines="2" android:ellipsize="end" android:text=""/>
+      <TextView android:id="@+id/tvArtist" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="#8A8A90" android:textSize="13sp"
+        android:maxLines="1" android:ellipsize="end" android:layout_marginTop="4dp" android:text=""/>
+    </LinearLayout>
+    <ImageView android:layout_width="28dp" android:layout_height="28dp"
+      android:src="@drawable/w_eq" android:alpha="0.55"/>
+  </LinearLayout>
+  <ProgressBar android:id="@+id/barProgress" style="?android:attr/progressBarStyleHorizontal"
+    android:layout_width="match_parent" android:layout_height="8dp"
+    android:layout_marginTop="18dp" android:progressDrawable="@drawable/w_progress"
+    android:max="1000" android:progress="0"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center" android:layout_marginTop="12dp">
+    <ImageButton android:id="@+id/btnPrev" android:layout_width="54dp" android:layout_height="54dp"
+      android:src="@drawable/w_prev" android:background="@drawable/w_btn_bg"
+      android:scaleType="centerInside" android:contentDescription="prev"/>
+    <ImageButton android:id="@+id/btnPlay" android:layout_width="66dp" android:layout_height="66dp"
+      android:src="@drawable/w_pause" android:background="@drawable/w_btn_bg"
+      android:scaleType="centerInside" android:contentDescription="play"/>
+    <ImageButton android:id="@+id/btnNext" android:layout_width="54dp" android:layout_height="54dp"
+      android:src="@drawable/w_next" android:background="@drawable/w_btn_bg"
+      android:scaleType="centerInside" android:contentDescription="next"/>
+  </LinearLayout>
 </LinearLayout>''')
 
 # ---------- layout musik (Aesthetic) ----------
@@ -133,11 +228,11 @@ w('android/app/src/main/res/layout/music_widget_aesthetic.xml', '''<?xml version
   <ImageView android:id="@+id/imgBg" android:layout_width="match_parent"
     android:layout_height="match_parent" android:scaleType="centerCrop"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="12dp">
+    android:orientation="vertical" android:padding="18dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
       android:orientation="horizontal" android:gravity="center_vertical">
       <FrameLayout android:layout_width="56dp" android:layout_height="56dp"
-        android:background="@drawable/w_round_soft">
+        android:background="@drawable/w_cover_ph">
         <ImageView android:id="@+id/imgThumb" android:layout_width="match_parent"
           android:layout_height="match_parent" android:scaleType="centerCrop"/>
       </FrameLayout>
@@ -159,8 +254,8 @@ w('android/app/src/main/res/layout/music_widget_aesthetic.xml', '''<?xml version
     <TextView android:id="@+id/tvSongA" android:layout_width="match_parent" android:layout_height="wrap_content"
       android:textSize="11sp" android:textColor="#6E6E74" android:maxLines="1"
       android:ellipsize="end" android:layout_marginTop="6dp" android:text=""/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:orientation="horizontal" android:layout_marginTop="6dp">
+    <LinearLayout android:id="@+id/stripRow" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:orientation="horizontal" android:layout_marginTop="10dp">
       <ImageView android:id="@+id/imgStrip0" android:layout_width="0dp" android:layout_height="52dp"
         android:layout_weight="1" android:scaleType="centerCrop" android:layout_marginEnd="6dp"/>
       <ImageView android:id="@+id/imgStrip1" android:layout_width="0dp" android:layout_height="52dp"
@@ -171,19 +266,19 @@ w('android/app/src/main/res/layout/music_widget_aesthetic.xml', '''<?xml version
         android:layout_weight="1" android:scaleType="centerCrop"/>
     </LinearLayout>
     <ProgressBar android:id="@+id/barProgressA" style="?android:attr/progressBarStyleHorizontal"
-      android:layout_width="match_parent" android:layout_height="10dp"
-      android:layout_marginTop="8dp" android:progressDrawable="@drawable/w_progress"
+      android:layout_width="match_parent" android:layout_height="6dp"
+      android:layout_marginTop="12dp" android:progressDrawable="@drawable/w_progress"
       android:max="1000" android:progress="0"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:orientation="horizontal" android:gravity="center" android:layout_marginTop="2dp">
-      <ImageButton android:id="@+id/btnPrev" android:layout_width="42dp" android:layout_height="42dp"
-        android:src="@drawable/w_prev" android:background="@android:color/transparent"
+      android:orientation="horizontal" android:gravity="center" android:layout_marginTop="6dp">
+      <ImageButton android:id="@+id/btnPrev" android:layout_width="46dp" android:layout_height="46dp"
+        android:src="@drawable/w_prev" android:background="@drawable/w_btn_bg"
         android:scaleType="centerInside" android:contentDescription="prev"/>
-      <ImageButton android:id="@+id/btnPlay" android:layout_width="50dp" android:layout_height="50dp"
-        android:src="@drawable/w_pause" android:background="@android:color/transparent"
+      <ImageButton android:id="@+id/btnPlay" android:layout_width="52dp" android:layout_height="52dp"
+        android:src="@drawable/w_pause" android:background="@drawable/w_btn_bg"
         android:scaleType="centerInside" android:contentDescription="play"/>
-      <ImageButton android:id="@+id/btnNext" android:layout_width="42dp" android:layout_height="42dp"
-        android:src="@drawable/w_next" android:background="@android:color/transparent"
+      <ImageButton android:id="@+id/btnNext" android:layout_width="46dp" android:layout_height="46dp"
+        android:src="@drawable/w_next" android:background="@drawable/w_btn_bg"
         android:scaleType="centerInside" android:contentDescription="next"/>
     </LinearLayout>
   </LinearLayout>
@@ -287,7 +382,9 @@ w('android/app/src/main/res/xml/music_widget_info.xml', '''<?xml version="1.0" e
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
   android:minWidth="250dp" android:minHeight="110dp"
   android:targetCellWidth="4" android:targetCellHeight="2"
-  android:maxResizeHeight="220dp" android:resizeMode="horizontal|vertical"
+  android:maxResizeHeight="300dp" android:maxResizeWidth="340dp"
+  android:minResizeWidth="110dp" android:minResizeHeight="110dp"
+  android:resizeMode="horizontal|vertical"
   android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
   android:initialLayout="@layout/music_widget"
   android:previewImage="@drawable/w_preview_music"
