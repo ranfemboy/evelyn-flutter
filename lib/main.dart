@@ -265,7 +265,6 @@ Future<void> main() async {
   await ThemePrefs.load();
   await Lang.load();
   DeepLink.init();
-  if (Platform.isAndroid) initHomeWidgets();
   runApp(AnimatedBuilder(animation: Listenable.merge([ThemeCtl.mode, Lang.code]),
     builder: (_, __) => MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -274,6 +273,10 @@ Future<void> main() async {
       supportedLocales: Lang.supported, localizationsDelegates: Lang.delegates,
       theme: EvelynTheme.light, darkTheme: EvelynTheme.dark, themeMode: ThemeCtl.mode.value,
       home: const Gate())));
+  // widget & notifikasi di-init SETELAH app berjalan — jangan ganggu launch
+  if (Platform.isAndroid) {
+    initHomeWidgets().catchError((_) {});
+  }
 }
 
 String fmt(dynamic d) {

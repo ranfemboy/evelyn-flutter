@@ -42,6 +42,8 @@ class MusicWidgetSync {
   static void init() {
     now.addListener(_pushFull);
     player.playingStream.listen((_) => _pushFull());
+    // langsung push kondisi saat ini (mis. lagu terakhir sebelum app ditutup)
+    _pushFull();
     Timer.periodic(const Duration(seconds: 2), (_) => _pushPos());
   }
 

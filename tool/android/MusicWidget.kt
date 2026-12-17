@@ -22,6 +22,17 @@ import java.net.URL
 
 private fun prefs(c: Context) = c.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
 
+/// Safe getters: nilai bisa tersimpan sebagai String (hasil restore dari Dart),
+/// getBoolean/getInt biasa melempar ClassCastException dan membuat widget mati.
+private fun b(p: android.content.SharedPreferences, k: String, d: Boolean): Boolean {
+  val v = p.all[k] ?: return d
+  return when (v) { is Boolean -> v; is String -> v == "1" || v == "true"; else -> d }
+}
+private fun i(p: android.content.SharedPreferences, k: String, d: Int): Int {
+  val v = p.all[k] ?: return d
+  return when (v) { is Int -> v; is Long -> v.toInt(); is String -> v.toIntOrNull() ?: d; else -> d }
+}
+
 private fun fetchBitmap(url: String): Bitmap? = try {
   val conn = URL(url).openConnection() as HttpURLConnection
   conn.connectTimeout = 6000
@@ -80,6 +91,16 @@ class MusicWidgetProvider : AppWidgetProvider() {
     val p = prefs(ctx)
     val aesthetic = p.getString("mw_theme", "minimal") == "aesthetic"
     for (id in ids) {
+      try {
+        updateOne(ctx, mgr, id, p, aesthetic)
+      } catch (_: Exception) {
+        // jangan biarkan satu kegagalan prefs/layout mematikan widget lain
+      }
+    }
+  }
+
+  private fun updateOne(ctx: Context, mgr: AppWidgetManager, id: Int,
+                        p: android.content.SharedPreferences, aesthetic: Boolean) {
       val opts: Bundle = mgr.getAppWidgetOptions(id)
       val w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320).coerceAtLeast(120)
       val h = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 160).coerceAtLeast(110)
@@ -100,7 +121,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
         }
         views.setTextViewText(R.id.tvSongA,
           p.getString("mw_song", "")?.takeIf { it.isNotEmpty() } ?: "Belum ada musik")
-        val hideIcon = p.getBoolean("mw_icon_hide", false)
+        val hideIcon = b(p, "mw_icon_hide", false)
         views.setViewVisibility(R.id.imgIcon, if (hideIcon) View.GONE else View.VISIBLE)
         val icon = decode(p.getString("mw_icon_path", null))
         if (icon != null) views.setImageViewBitmap(R.id.imgIcon, icon)
@@ -114,8 +135,8 @@ class MusicWidgetProvider : AppWidgetProvider() {
         // background: solid atau gradient
         when (p.getString("mw_bg_mode", "solid")) {
           "gradient" -> {
-            val a = p.getInt("mw_grad_a", 0xFF21A366.toInt())
-            val b = p.getInt("mw_grad_b", 0xFF0B0B0D.toInt())
+            val a = i(p, "mw_grad_a", 0xFF21A366.toInt())
+            val b = i(p, "mw_grad_b", 0xFF0B0B0D.toInt())
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val cv = Canvas(bmp)
             val pt = Paint()
@@ -125,7 +146,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
             views.setInt(R.id.tvTitleA, "setTextColor", 0xFFFFFFFF.toInt())
           }
           else -> {
-            val col = p.getInt("mw_bg_color", 0xFFF7F7F8.toInt())
+            val col = i(p, "mw_bg_color", 0xFFF7F7F8.toInt())
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val cv = Canvas(bmp)
             val pt = Paint()
@@ -137,16 +158,16 @@ class MusicWidgetProvider : AppWidgetProvider() {
           }
         }
         views.setProgressBar(R.id.barProgressA, 1000,
-          p.getInt("mw_pos", 0).coerceIn(0, 1000), false)
+          i(p, "mw_pos", 0).coerceIn(0, 1000), false)
       } else {
         views.setTextViewText(R.id.tvTitle, p.getString("mw_title", "") ?: "")
         views.setTextViewText(R.id.tvArtist, p.getString("mw_artist", "") ?: "")
         views.setProgressBar(R.id.barProgress, 1000,
-          p.getInt("mw_pos", 0).coerceIn(0, 1000), false)
+          i(p, "mw_pos", 0).coerceIn(0, 1000), false)
         views.setImageViewResource(R.id.imgCover, R.drawable.w_cover_bg)
       }
       // tombol: play/pause + next/prev
-      val playing = p.getBoolean("mw_playing", false)
+      val playing = b(p, "mw_playing", false)
       views.setImageViewResource(if (aesthetic) R.id.btnPlay else R.id.btnPlay,
         if (playing) R.drawable.w_pause else R.drawable.w_play)
       views.setOnClickPendingIntent(R.id.btnPlay, cmdPi(ctx, "toggle", 1))
@@ -154,7 +175,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
       views.setOnClickPendingIntent(if (aesthetic) R.id.btnPrev else R.id.btnPrev, cmdPi(ctx, "prev", 3))
       mgr.updateAppWidget(id, views)
       // album art async (URL) / file lokal — update parsial setelah bitmap siap
-      val cover = if (!aesthetic && p.getBoolean("mw_auto_cover", true)) p.getString("mw_cover", null)
+      val cover = if (!aesthetic && b(p, "mw_auto_cover", true)) p.getString("mw_cover", null)
                   else p.getString("mw_cover_override", null)
       if (cover != null && cover.isNotEmpty()) {
         val res = goAsync()
@@ -168,7 +189,6 @@ class MusicWidgetProvider : AppWidgetProvider() {
           } finally { res.finish() }
         }.start()
       }
-    }
   }
 
   override fun onReceive(ctx: Context, intent: Intent) {
